@@ -224,3 +224,245 @@ with check (
   bucket_id = 'kyc-docs'
   and (storage.foldername(name))[1] = auth.uid()::text
 );
+
+create or replace function public.create_loan_with_schedule(
+  p_product_code text,
+  p_amount_cents bigint,
+  p_tenure_months integer,
+  p_employer text,
+  p_payroll_number text,
+  p_ministry text,
+  p_basic_pay_cents bigint,
+  p_net_pay_cents bigint,
+  p_purpose text,
+  p_idempotency_key uuid
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_product public.loan_products%rowtype;
+  v_loan_id uuid;
+  v_monthly_rate numeric;
+  v_monthly_payment bigint;
+  v_principal bigint;
+  v_interest bigint;
+  v_remaining bigint := p_amount_cents;
+  v_installment integer;
+  v_due date;
+begin
+  if v_user_id is null then raise exception 'authentication required'; end if;
+  select * into v_product from public.loan_products
+  where code = p_product_code and active = true;
+  if not found then raise exception 'invalid loan product'; end if;
+  if p_amount_cents <= 0 or p_amount_cents > v_product.max_amount_cents
+     or p_tenure_months < v_product.min_tenure_months
+     or p_tenure_months > v_product.max_tenure_months
+  then raise exception 'loan terms outside product limits'; end if;
+
+  v_monthly_rate := v_product.monthly_interest_bps::numeric / 10000;
+  v_monthly_payment := round(
+    p_amount_cents * v_monthly_rate * power(1 + v_monthly_rate, p_tenure_months)
+    / (power(1 + v_monthly_rate, p_tenure_months) - 1)
+  )::bigint;
+
+  if p_product_code = 'CHECKOFF' then
+    if p_basic_pay_cents is null or p_net_pay_cents is null
+       or p_net_pay_cents - v_monthly_payment < p_basic_pay_cents::numeric / 3
+    then raise exception 'civil servant 1/3 affordability rule violated'; end if;
+  end if;
+
+  insert into public.loans (
+    user_id, product_id, amount_cents, tenure_months, monthly_payment_cents,
+    outstanding_cents, status, employer, payroll_number, ministry,
+    basic_pay_cents, net_pay_cents, idempotency_key
+  ) values (
+    v_user_id, v_product.id, p_amount_cents, p_tenure_months, v_monthly_payment,
+    p_amount_cents, 'PENDING', p_employer, p_payroll_number, p_ministry,
+    p_basic_pay_cents, p_net_pay_cents, p_idempotency_key
+  )
+  on conflict (idempotency_key) do update set idempotency_key = public.loans.idempotency_key
+  returning id into v_loan_id;
+
+  if exists (select 1 from public.repayment_schedules where loan_id = v_loan_id) then
+    insert into public.audit_logs(actor_id, action, old_value, new_value)
+    values (v_user_id, 'loan_create_idempotent', '{}'::jsonb, jsonb_build_object('loan_id',v_loan_id));
+    return v_loan_id;
+  end if;
+
+  for v_installment in 1..p_tenure_months loop
+    v_due := (current_date + (v_installment || ' months')::interval)::date;
+    v_interest := round(v_remaining * v_monthly_rate)::bigint;
+    if v_installment = p_tenure_months then
+      v_principal := v_remaining;
+    else
+      v_principal := least(v_remaining, greatest(0, v_monthly_payment - v_interest));
+    end if;
+    v_remaining := v_remaining - v_principal;
+
+    insert into public.repayment_schedules (
+      loan_id, installment_number, due_date, principal_cents, interest_cents,
+      fees_cents, penalty_cents, total_due_cents
+    ) values (
+      v_loan_id, v_installment, v_due, v_principal, v_interest,
+      case when v_installment = 1 then round(p_amount_cents * v_product.processing_fee_bps::numeric / 10000)::bigint else 0 end,
+      0, v_principal + v_interest +
+      case when v_installment = 1 then round(p_amount_cents * v_product.processing_fee_bps::numeric / 10000)::bigint else 0 end
+    );
+  end loop;
+
+  insert into public.audit_logs(actor_id, action, old_value, new_value)
+  values (
+    v_user_id,
+    'loan_created',
+    '{}'::jsonb,
+    jsonb_build_object('loan_id',v_loan_id,'amount_cents',p_amount_cents,'status','PENDING')
+  );
+  return v_loan_id;
+end;
+$$;
+
+create or replace function public.apply_payment(
+  p_loan_id uuid,
+  p_amount_cents bigint,
+  p_method text,
+  p_reference text,
+  p_idempotency_key uuid
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_loan public.loans%rowtype;
+  v_payment_id uuid;
+  v_remaining bigint := p_amount_cents;
+  v_applied bigint;
+  v_schedule public.repayment_schedules%rowtype;
+  v_fees bigint := 0;
+  v_penalty bigint := 0;
+  v_interest bigint := 0;
+  v_principal bigint := 0;
+  v_fee_applied bigint;
+  v_penalty_applied bigint;
+  v_interest_applied bigint;
+  v_principal_applied bigint;
+begin
+  if v_user_id is null then raise exception 'authentication required'; end if;
+  if p_amount_cents <= 0 then raise exception 'payment amount must be positive'; end if;
+  select * into v_loan from public.loans where id = p_loan_id;
+  if not found or (v_loan.user_id <> v_user_id and not public.is_admin())
+  then raise exception 'loan not found or access denied'; end if;
+
+  select id into v_payment_id from public.payments
+  where idempotency_key = p_idempotency_key;
+  if v_payment_id is not null then return v_payment_id; end if;
+
+  insert into public.payments (
+    loan_id, user_id, amount_cents, method, status, reference, idempotency_key, completed_at
+  ) values (
+    p_loan_id, v_loan.user_id, p_amount_cents, p_method, 'COMPLETED', p_reference,
+    p_idempotency_key, now()
+  )
+  returning id into v_payment_id;
+
+  for v_schedule in
+    select * from public.repayment_schedules
+    where loan_id = p_loan_id
+    order by installment_number
+    for update
+  loop
+    exit when v_remaining = 0;
+    v_fee_applied := least(v_remaining, greatest(0, v_schedule.fees_cents));
+    v_fees := v_fees + v_fee_applied;
+    v_remaining := v_remaining - v_fee_applied;
+    v_penalty_applied := least(v_remaining, greatest(0, v_schedule.penalty_cents));
+    v_penalty := v_penalty + v_penalty_applied;
+    v_remaining := v_remaining - v_penalty_applied;
+    v_interest_applied := least(v_remaining, greatest(0, v_schedule.interest_cents));
+    v_interest := v_interest + v_interest_applied;
+    v_remaining := v_remaining - v_interest_applied;
+    v_principal_applied := least(v_remaining, greatest(0, v_schedule.principal_cents));
+    v_principal := v_principal + v_principal_applied;
+    v_remaining := v_remaining - v_principal_applied;
+    v_applied := v_fee_applied + v_penalty_applied + v_interest_applied + v_principal_applied;
+
+    update public.repayment_schedules
+    set paid_cents = paid_cents + v_applied,
+    status = case
+      when paid_cents + v_applied >= total_due_cents then 'PAID'
+      else 'PARTIAL'
+    end
+    where id = v_schedule.id;
+  end loop;
+
+  update public.loans
+  set outstanding_cents = greatest(0, outstanding_cents - least(p_amount_cents, v_principal)),
+      status = case when outstanding_cents - least(p_amount_cents, v_principal) <= 0 then 'PAID' else status end,
+      updated_at = now()
+  where id = p_loan_id;
+
+  insert into public.audit_logs(actor_id, action, old_value, new_value)
+  values (
+    v_user_id,
+    'payment_applied',
+    jsonb_build_object('outstanding_cents',v_loan.outstanding_cents),
+    jsonb_build_object(
+      'payment_id',v_payment_id,'fees',v_fees,'penalty',v_penalty,
+      'interest',v_interest,'principal',v_principal
+    )
+  );
+  return v_payment_id;
+end;
+$$;
+
+create or replace function public.admin_decide_loan(
+  p_loan_id uuid,
+  p_status text,
+  p_reason text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_actor uuid := auth.uid();
+  v_old public.loans%rowtype;
+  v_new_status loan_status;
+begin
+  if not public.is_admin() then raise exception 'admin role required'; end if;
+  select * into v_old from public.loans where id = p_loan_id for update;
+  if not found then raise exception 'loan not found'; end if;
+  if p_status not in ('APPROVED','REJECTED','ACTIVE') then
+    raise exception 'invalid loan status';
+  end if;
+  v_new_status := p_status::loan_status;
+
+  update public.loans
+  set status = v_new_status,
+      approved_by = case when v_new_status = 'APPROVED' then v_actor else approved_by end,
+      disbursed_at = case when v_new_status = 'ACTIVE' then now() else disbursed_at end,
+      updated_at = now()
+  where id = p_loan_id;
+
+  insert into public.audit_logs(actor_id, action, old_value, new_value)
+  values (
+    v_actor,
+    'loan_status_changed',
+    jsonb_build_object('status',v_old.status,'reason',p_reason),
+    jsonb_build_object('status',v_new_status,'reason',p_reason)
+  );
+  insert into public.notifications(user_id, title, body)
+  values (
+    v_old.user_id,
+    'Loan status updated',
+    'Your loan application status changed to ' || v_new_status::text
+  );
+end;
+$$;
