@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  BORROWER
+  LOAN_OFFICER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum KycStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum LoanStatus {
+  DRAFT
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  DISBURSED
+  ACTIVE
+  COMPLETED
+  DEFAULTED
+  REJECTED
+}
+
+enum TransactionType {
+  DISBURSEMENT
+  REPAYMENT
+  SAVINGS_DEPOSIT
+  SAVINGS_WITHDRAWAL
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id              String       @id @default(cuid())
+  email           String       @unique
+  phone           String       @unique
+  passwordHash    String
+  firstName       String
+  lastName        String
+  role            UserRole     @default(BORROWER)
+  kycStatus       KycStatus    @default(PENDING)
+  nationalIdEnc   String?
+  kraPinEnc       String?
+  consentAt       DateTime?
+  creditScore     Int          @default(500)
+  monthlyIncome   Decimal?     @db.Decimal(14, 2)
+  employmentYears Int          @default(0)
+  loans           Loan[]
+  transactions    Transaction[]
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model LoanProduct {
+  id                String   @id @default(cuid())
+  code              String   @unique
+  name              String
+  description       String
+  minAmount         Decimal  @db.Decimal(14, 2)
+  maxAmount         Decimal  @db.Decimal(14, 2)
+  annualRate        Decimal  @db.Decimal(6, 5)
+  processingFeeRate Decimal  @db.Decimal(6, 5)
+  minMonths         Int
+  maxMonths         Int
+  active            Boolean  @default(true)
+  loans             Loan[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model Loan {
+  id                String        @id @default(cuid())
+  userId            String
+  productId         String
+  status            LoanStatus    @default(DRAFT)
+  principal         Decimal       @db.Decimal(14, 2)
+  annualRate        Decimal       @db.Decimal(6, 5)
+  processingFee    Decimal       @db.Decimal(14, 2)
+  tenureMonths      Int
+  monthlyPayment    Decimal       @db.Decimal(14, 2)
+  purpose           String
+  termsAcceptedAt   DateTime?
+  employer          String?
+  payrollNumber     String?
+  netSalary         Decimal?      @db.Decimal(14, 2)
+  basicSalary       Decimal?      @db.Decimal(14, 2)
+  creditScore       Int
+  idempotencyKey    String?       @unique
+  reviewedById      String?
+  reviewedAt        DateTime?
+  officerNote       String?
+  user              User          @relation(fields: [userId], references: [id])
+  product           LoanProduct   @relation(fields: [productId], references: [id])
+  schedule          Repayment[]
+  transactions      Transaction[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  @@index([userId, status])
+}
+
+model Repayment {
+  id                 String   @id @default(cuid())
+  loanId             String
+  installment        Int
+  dueDate            DateTime
+  principalDue       Decimal  @db.Decimal(14, 2)
+  interestDue        Decimal  @db.Decimal(14, 2)
+  principalPaid      Decimal  @default(0) @db.Decimal(14, 2)
+  interestPaid       Decimal  @default(0) @db.Decimal(14, 2)
+  feesPaid           Decimal  @default(0) @db.Decimal(14, 2)
+  loan               Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  @@unique([loanId, installment])
+}
+
+model Transaction {
+  id            String            @id @default(cuid())
+  userId        String
+  loanId        String?
+  type          TransactionType
+  status        TransactionStatus @default(PENDING)
+  amount        Decimal           @db.Decimal(14, 2)
+  provider      String            @default("MOCK_MPESA")
+  transactionId String?           @unique
+  idempotencyKey String           @unique
+  metadata      Json?
+  user          User              @relation(fields: [userId], references: [id])
+  loan          Loan?             @relation(fields: [loanId], references: [id])
+  createdAt     DateTime          @default(now())
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  ipAddress  String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  @@index([actorId, createdAt])
+}
