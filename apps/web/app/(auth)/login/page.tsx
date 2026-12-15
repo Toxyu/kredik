@@ -14,8 +14,17 @@ export default function LoginPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError("");
     const data = new FormData(event.currentTarget);
-    try { await signIn(String(data.get("email")), String(data.get("password"))); router.push("/dashboard"); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "We couldn’t sign you in. Please try again."); }
+    try {
+      await signIn(String(data.get("email")), String(data.get("password")));
+      router.refresh();
+      router.push("/dashboard");
+    }
+    catch (reason) {
+      const message = reason instanceof Error ? reason.message : "";
+      setError(message.toLowerCase().includes("failed to fetch")
+        ? "Unable to reach the account service. Please try again."
+        : message || "We couldn’t sign you in. Please try again.");
+    }
     finally { setBusy(false); }
   }
   return <main className="grid min-h-screen bg-mist lg:grid-cols-2">

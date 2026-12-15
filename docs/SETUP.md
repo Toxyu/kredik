@@ -14,7 +14,6 @@
 5. Seed the demo accounts with `npm run db:seed`.
 6. Start both applications with `npm run dev`.
 
-The web app is at `http://localhost:3000`; the API is at `http://localhost:4000/api`.
 
 Demo sign-in:
 

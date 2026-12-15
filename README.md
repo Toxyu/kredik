@@ -2,7 +2,7 @@
 
 KREDIK is a Kenyan lending and microfinance web-app demonstration built with Next.js 15, NestJS, PostgreSQL, Prisma and Tailwind CSS. Next.js 15 is used instead of the requested Next.js 14 because current advisories affect the entire 14.x line. It demonstrates account creation, KYC submission, a reducing-balance calculator, a loan application, staff review, mock M-Pesa disbursement and repayment schedules.
 
-> **Demo only:** This is not a CBK-licensed lender or deposit-taking institution. The payment screens simulate records only; no real funds move. Do not use real identity or financial data.
+> **Not licensed:** This repository is not CBK authorization or evidence of a live lending licence.
 
 ## Run locally
 
@@ -12,15 +12,30 @@ Quick start:
 
 ```bash
 cp .env.example .env
-# Replace the placeholder JWT and PII keys in .env with locally generated values.
-docker compose up -d
 npm install
-npm run db:migrate
-npm run db:seed
 npm run dev
 ```
 
-Web: http://localhost:3000 · API: http://localhost:4000/api
+The web and API run through their workspace development servers.
+
+## Supabase setup
+
+1. Create a Supabase project.
+2. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to Vercel and local `.env`.
+3. Keep `SUPABASE_SERVICE_ROLE_KEY` server-side only; never prefix it with `NEXT_PUBLIC_`.
+4. In Supabase SQL Editor, run `supabase/migrations/0001_init.sql`.
+5. In Supabase SQL Editor, run `supabase/migrations/0002_seed.sql`.
+
+## Vercel deployment
+
+Import the repository as a monorepo project and set **Root Directory** to `apps/web`, **Framework Preset** to **Next.js**, and leave the output directory at its default. The web build also builds `@kredik/shared`; Next.js serves its page routes directly, so no static-site catch-all rewrite is needed.
+
+The web app starts in local demo mode by default. This allows signup, login, KYC, loan review, demo disbursement and repayments to run without a deployed API. Demo data is stored in the browser's local storage and is not shared across browsers or devices. To use the real API, set `NEXT_PUBLIC_DEMO_MODE=false` and `NEXT_PUBLIC_API_URL` to the deployed API's `/api` URL, then configure the API's database, secrets, CORS origin and HTTPS environment separately.
+
+Demo sign-in: `admin@kredik.co.ke` / `Admin@123`; borrower: `amina.otieno@example.co.ke` / `Borrower@123`. Do not reuse these credentials or put real financial or identity details into the demo.
+
+Vercel configuration is in [apps/web/vercel.json](./apps/web/vercel.json).
+For GitHub CI, Supabase PostgreSQL, and production deployment steps, see [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
 
 ## Product and flow coverage
 
