@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, FileText, ShieldCheck } from "lucide-react";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import { calculateReducingBalanceLoan, LOAN_PRODUCTS, LoanProductCode } from "@kredik/shared";
-import { api } from "@/lib/api";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { kes } from "@/lib/format";
 
 export default function ApplyPage() {
@@ -20,6 +20,15 @@ export default function ApplyPage() {
   const [busy, setBusy] = useState(false);
   const product = LOAN_PRODUCTS.find((item) => item.code === productCode)!;
   const quote = useMemo(() => calculateReducingBalanceLoan(amount, product.annualRate, months, product.processingFeeRate), [amount, months, product]);
+  useEffect(() => {
+    const requestedCode = new URLSearchParams(window.location.search).get("product");
+    const requestedProduct = LOAN_PRODUCTS.find((item) => item.code === requestedCode);
+    if (requestedProduct) {
+      setProductCode(requestedProduct.code);
+      setAmount(requestedProduct.minAmount);
+      setMonths(requestedProduct.minMonths);
+    }
+  }, []);
   function chooseProduct(code: LoanProductCode) {
     const next = LOAN_PRODUCTS.find((item) => item.code === code)!;
     setProductCode(code); setAmount(Math.max(next.minAmount, Math.min(next.maxAmount, amount))); setMonths(next.minMonths);
@@ -28,12 +37,29 @@ export default function ApplyPage() {
     event.preventDefault(); setBusy(true); setError(""); setSuccess("");
     const form = new FormData(event.currentTarget);
     try {
-      const response = await api<{ id: string; status: string }>("/loans", { method: "POST", body: JSON.stringify({
-        productCode, amount, tenureMonths: months, purpose: String(form.get("purpose")),
-        termsAccepted: form.get("termsAccepted") === "on",
-        ...(productCode === "CIVIL_SERVANT" ? { employer: form.get("employer"), payrollNumber: form.get("payrollNumber"), netSalary: Number(form.get("netSalary")), basicSalary: Number(form.get("basicSalary")) } : {}),
-      }) });
-      setSuccess(`Your application is ${response.status === "APPROVED" ? "approved in principle" : "with our team for review"}.`);
+      const productCodeMap: Record<LoanProductCode, string> = {
+        CIVIL_SERVANT: "CHECKOFF",
+        SALARY_ADVANCE: "SALARY_ADVANCE",
+        SME: "SME",
+        ASSET_FINANCE: "LOGBOOK",
+        AGRI: "AGRI",
+        EMERGENCY: "EMERGENCY",
+      };
+      const supabase = createSupabaseBrowserClient();
+      const { data: loanId, error } = await supabase.rpc("create_loan_with_schedule", {
+        p_product_code: productCodeMap[productCode],
+        p_amount_cents: Math.round(amount * 100),
+        p_tenure_months: months,
+        p_employer: String(form.get("employer") ?? ""),
+        p_payroll_number: String(form.get("payrollNumber") ?? ""),
+        p_ministry: String(form.get("employer") ?? ""),
+        p_basic_pay_cents: productCode === "CIVIL_SERVANT" ? Math.round(Number(form.get("basicSalary")) * 100) : null,
+        p_net_pay_cents: productCode === "CIVIL_SERVANT" ? Math.round(Number(form.get("netSalary")) * 100) : null,
+        p_purpose: String(form.get("purpose")),
+        p_idempotency_key: crypto.randomUUID(),
+      });
+      if (error) throw new Error(error.message);
+      setSuccess(`Your application ${String(loanId)} is with our team for review.`);
       setTimeout(() => router.push("/loans"), 1500);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "We couldn’t submit your application."); }
     finally { setBusy(false); }
