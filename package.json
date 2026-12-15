@@ -1,0 +1,27 @@
+{
+  "name": "kredik",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "packages/shared"
+  ],
+  "overrides": {
+    "file-type": "^22.3.0",
+    "postcss": "^8.5.35"
+  },
+  "scripts": {
+    "dev": "npm run build -w @kredik/shared && concurrently -k -n api,web -c green,blue \"npm run dev -w @kredik/api\" \"npm run dev -w @kredik/web\"",
+    "build": "npm run build -w @kredik/shared && npm run build -w @kredik/api && npm run build -w @kredik/web",
+    "lint": "npm run lint -w @kredik/api && npm run lint -w @kredik/web",
+    "test": "npm run test -w @kredik/api",
+    "db:migrate": "npm run prisma:migrate -w @kredik/api",
+    "db:seed": "npm run prisma:seed -w @kredik/api"
+  },
+  "devDependencies": {
+    "@nestjs/common": "^11.2.12",
+    "concurrently": "^9.1.2",
+    "typescript": "^5.9.3"
+  }
+}
