@@ -5,7 +5,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff, Landmark, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { signIn } from "@/lib/auth";
+import { createClient } from "@/lib/supabase-client";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,16 +13,21 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError("");
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true); setError("");
     const data = new FormData(event.currentTarget);
     try {
-      const result = await signIn(String(data.get("email")), String(data.get("password")));
-      const role = result.user.role;
-      if (role === "ADMIN" || role === "SUPER_ADMIN") router.replace("/admin/dashboard");
-      else if (role === "LOAN_OFFICER") router.replace("/admin/dashboard");
-      else router.replace("/dashboard");
+      const supabase = createClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: String(data.get("email")).trim(),
+        password: String(data.get("password")),
+      });
+      if (signInError) throw signInError;
+      router.refresh();
+      router.replace("/dashboard");
     }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "We couldn’t sign you in. Please try again."); }
+    catch { setError("Invalid email or password"); }
     finally { setBusy(false); }
   }
   return <main className="grid min-h-screen bg-mist lg:grid-cols-2">

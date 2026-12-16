@@ -1,5 +1,6 @@
 export function normalizeKenyanPhone(value: string): string | null {
   const digits = value.trim().replace(/[\s()-]/g, "");
+  if (/^7\d{8}$/.test(digits)) return `+254${digits}`;
   if (/^0[17]\d{8}$/.test(digits)) return `+254${digits.slice(1)}`;
   if (/^254[17]\d{8}$/.test(digits)) return `+${digits}`;
   if (/^\+254[17]\d{8}$/.test(digits)) return digits;

@@ -14,16 +14,18 @@ interface DashboardLoan { id: string; status: string; principal: string; monthly
 export default function DashboardPage() {
   const [user, setUser] = useState<DashboardUser | null>(null);
   const [loans, setLoans] = useState<DashboardLoan[]>([]);
+  const [dataError, setDataError] = useState("");
   useEffect(() => {
     Promise.all([api<DashboardUser>("/users/me"), api<DashboardLoan[]>("/loans/mine")])
       .then(([me, records]) => { setUser(me); setLoans(records); })
-      .catch(() => { window.location.href = "/login"; });
+      .catch(() => setDataError("Your account is signed in, but we couldn't load your account data."));
   }, []);
   const activeLoans = loans.filter((loan) => ["ACTIVE", "DISBURSED"].includes(loan.status));
   const borrowed = activeLoans.reduce((sum, loan) => sum + Number(loan.principal), 0);
   const remaining = activeLoans.reduce((sum, loan) => sum + loan.schedule.reduce((owed, line) => owed + Number(line.principalDue) + Number(line.interestDue) - Number(line.principalPaid) - Number(line.interestPaid), 0), 0);
   const nextPayment = useMemo(() => activeLoans.flatMap((loan) => loan.schedule.map((item) => ({ ...item, amount: Number(item.principalDue) + Number(item.interestDue) - Number(item.principalPaid) - Number(item.interestPaid) }))).filter((item) => item.amount > 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0], [activeLoans]);
   return <DashboardShell>
+    {dataError && <p role="status" className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">{dataError}</p>}
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-sm font-medium text-slate-500">Tuesday, Nairobi · Your account at a glance</p><h1 className="mt-1 text-3xl font-extrabold tracking-tight text-forest">{user ? `Habari, ${user.firstName}` : "Welcome to KREDIK"}</h1></div><Link href="/apply" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-white hover:bg-[#082e23]">Explore a loan <ArrowUpRight size={17} /></Link></div>
     <div className="mt-7 grid gap-4 lg:grid-cols-[1.4fr_.9fr]">
       <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="overflow-hidden rounded-[26px] bg-gradient-to-br from-forest to-[#176249] p-6 text-white shadow-card sm:p-8">
