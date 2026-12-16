@@ -15,7 +15,7 @@ export class UsersController {
       where: { id: user.id },
       select: {
         id: true, email: true, phone: true, firstName: true, lastName: true,
-        role: true, kycStatus: true, creditScore: true, monthlyIncome: true,
+        role: true, accountStatus: true, kycStatus: true, creditScore: true, monthlyIncome: true,
       },
     });
   }

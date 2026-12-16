@@ -47,12 +47,14 @@ enum TransactionStatus {
 
 model User {
   id              String       @id @default(cuid())
+  authId          String?      @unique
   email           String       @unique
   phone           String       @unique
-  passwordHash    String
+  passwordHash    String?
   firstName       String
   lastName        String
   role            UserRole     @default(BORROWER)
+  accountStatus   String       @default("ACTIVE")
   kycStatus       KycStatus    @default(PENDING)
   nationalIdEnc   String?
   kraPinEnc       String?

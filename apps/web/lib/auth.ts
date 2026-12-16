@@ -21,8 +21,10 @@ export function signUp(input: {
   email: string;
   phone: string;
   password: string;
+  confirmPassword: string;
+  consent: boolean;
 }) {
-  return api<{ user: SessionUser }>("/auth/register", {
+  return api<{ confirmationRequired: boolean; message: string }>("/auth/register", {
     method: "POST",
     body: JSON.stringify(input),
   });
