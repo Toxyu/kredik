@@ -1,6 +1,6 @@
 import { Controller, Get, UseGuards } from "@nestjs/common";
 import { CurrentUser, AuthenticatedUser } from "../../common/decorators/current-user.decorator";
-import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { SupabaseAuthGuard } from "../../common/guards/supabase-auth.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { PrismaService } from "../../prisma.service";
 
@@ -9,7 +9,7 @@ export class UsersController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get("me")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SupabaseAuthGuard)
   me(@CurrentUser() user: AuthenticatedUser) {
     return this.prisma.user.findUnique({
       where: { id: user.id },
@@ -21,7 +21,7 @@ export class UsersController {
   }
 
   @Get("admin/kyc")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SupabaseAuthGuard)
   @Roles("LOAN_OFFICER", "ADMIN", "SUPER_ADMIN")
   kycQueue() {
     return this.prisma.user.findMany({

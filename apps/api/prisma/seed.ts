@@ -1,5 +1,4 @@
-import { PrismaClient, UserRole } from "@prisma/client";
-import * as bcrypt from "bcryptjs";
+import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
@@ -21,40 +20,6 @@ async function main() {
     });
   }
 
-  const passwordHash = await bcrypt.hash("Admin@123", 12);
-  await prisma.user.upsert({
-    where: { email: "admin@kredik.co.ke" },
-    update: {},
-    create: {
-      email: "admin@kredik.co.ke",
-      phone: "+254700000001",
-      passwordHash,
-      firstName: "Kredik",
-      lastName: "Administrator",
-      role: UserRole.ADMIN,
-      kycStatus: "VERIFIED",
-      creditScore: 900,
-    },
-  });
-
-  const borrowerHash = await bcrypt.hash("Borrower@123", 12);
-  for (const borrower of [
-    { email: "amina.otieno@example.co.ke", phone: "+254712345678", firstName: "Amina", lastName: "Otieno", monthlyIncome: 85000, employmentYears: 6, creditScore: 782 },
-    { email: "brian.kamau@example.co.ke", phone: "+254723456789", firstName: "Brian", lastName: "Kamau", monthlyIncome: 54000, employmentYears: 3, creditScore: 648 },
-  ]) {
-    await prisma.user.upsert({
-      where: { email: borrower.email },
-      update: {},
-      create: {
-        ...borrower,
-        passwordHash: borrowerHash,
-        role: UserRole.BORROWER,
-        kycStatus: "VERIFIED",
-        consentAt: new Date(),
-        monthlyIncome: borrower.monthlyIncome,
-      },
-    });
-  }
 }
 
 main()

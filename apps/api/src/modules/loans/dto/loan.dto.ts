@@ -1,4 +1,4 @@
-import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, Min, MinLength } from "class-validator";
+import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, Min, MinLength } from "class-validator";
 
 export class ApplyLoanDto {
   @IsString()
@@ -19,6 +19,9 @@ export class ApplyLoanDto {
 
   @IsBoolean()
   termsAccepted!: boolean;
+
+  @IsUUID("4")
+  idempotencyKey!: string;
 
   @IsOptional()
   @IsString()

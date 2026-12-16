@@ -1,10 +1,10 @@
-import { BadRequestException, Body, Controller, Ip, Param, Post, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, InternalServerErrorException, Ip, Param, Post, UseGuards } from "@nestjs/common";
 import { createCipheriv, randomBytes } from "crypto";
 import { IsIn } from "class-validator";
 import { Throttle } from "@nestjs/throttler";
 import { CurrentUser, AuthenticatedUser } from "../../common/decorators/current-user.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
-import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { SupabaseAuthGuard } from "../../common/guards/supabase-auth.guard";
 import { PrismaService } from "../../prisma.service";
 import { SubmitKycDto } from "./kyc.dto";
 
@@ -18,13 +18,13 @@ export class KycController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Post("submit")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SupabaseAuthGuard)
   @Throttle({ default: { limit: 3, ttl: 900_000 } })
   async submit(@CurrentUser() user: AuthenticatedUser, @Body() dto: SubmitKycDto, @Ip() ip: string) {
     if (!dto.dataConsent) throw new BadRequestException("Consent to KREDIK's privacy notice is required.");
     const keyHex = process.env.PII_ENCRYPTION_KEY;
     if (!keyHex || !/^[0-9a-fA-F]{64}$/.test(keyHex)) {
-      throw new BadRequestException("PII encryption is not configured. Set a 32-byte hexadecimal PII_ENCRYPTION_KEY.");
+      throw new InternalServerErrorException("PII encryption is not configured.");
     }
     const updated = await this.prisma.$transaction(async (tx) => {
       const profile = await tx.user.update({
@@ -54,7 +54,7 @@ export class KycController {
   }
 
   @Post(":id/review")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SupabaseAuthGuard)
   @Roles("LOAN_OFFICER", "ADMIN", "SUPER_ADMIN")
   async review(
     @CurrentUser() actor: AuthenticatedUser,

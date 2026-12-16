@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, FileText, ShieldCheck } from "lucide-react";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
@@ -20,6 +20,15 @@ export default function ApplyPage() {
   const [busy, setBusy] = useState(false);
   const product = LOAN_PRODUCTS.find((item) => item.code === productCode)!;
   const quote = useMemo(() => calculateReducingBalanceLoan(amount, product.annualRate, months, product.processingFeeRate), [amount, months, product]);
+  useEffect(() => {
+    const requestedCode = new URLSearchParams(window.location.search).get("product");
+    const requestedProduct = LOAN_PRODUCTS.find((item) => item.code === requestedCode);
+    if (requestedProduct) {
+      setProductCode(requestedProduct.code);
+      setAmount(requestedProduct.minAmount);
+      setMonths(requestedProduct.minMonths);
+    }
+  }, []);
   function chooseProduct(code: LoanProductCode) {
     const next = LOAN_PRODUCTS.find((item) => item.code === code)!;
     setProductCode(code); setAmount(Math.max(next.minAmount, Math.min(next.maxAmount, amount))); setMonths(next.minMonths);
@@ -28,12 +37,22 @@ export default function ApplyPage() {
     event.preventDefault(); setBusy(true); setError(""); setSuccess("");
     const form = new FormData(event.currentTarget);
     try {
-      const response = await api<{ id: string; status: string }>("/loans", { method: "POST", body: JSON.stringify({
-        productCode, amount, tenureMonths: months, purpose: String(form.get("purpose")),
-        termsAccepted: form.get("termsAccepted") === "on",
-        ...(productCode === "CIVIL_SERVANT" ? { employer: form.get("employer"), payrollNumber: form.get("payrollNumber"), netSalary: Number(form.get("netSalary")), basicSalary: Number(form.get("basicSalary")) } : {}),
-      }) });
-      setSuccess(`Your application is ${response.status === "APPROVED" ? "approved in principle" : "with our team for review"}.`);
+      const application = await api<{ id: string }>("/loans", {
+        method: "POST",
+        body: JSON.stringify({
+          productCode,
+          amount,
+          tenureMonths: months,
+          purpose: String(form.get("purpose")),
+          termsAccepted: form.get("termsAccepted") === "on",
+          idempotencyKey: crypto.randomUUID(),
+          employer: productCode === "CIVIL_SERVANT" ? String(form.get("employer")) : undefined,
+          payrollNumber: productCode === "CIVIL_SERVANT" ? String(form.get("payrollNumber")) : undefined,
+          netSalary: productCode === "CIVIL_SERVANT" ? Number(form.get("netSalary")) : undefined,
+          basicSalary: productCode === "CIVIL_SERVANT" ? Number(form.get("basicSalary")) : undefined,
+        }),
+      });
+      setSuccess(`Your application ${application.id} is with our team for review.`);
       setTimeout(() => router.push("/loans"), 1500);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "We couldn’t submit your application."); }
     finally { setBusy(false); }

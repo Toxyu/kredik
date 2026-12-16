@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { LoanStatus, Prisma } from "@prisma/client";
 import { buildRepaymentSchedule, calculateReducingBalanceLoan } from "@kredik/shared";
 import { PrismaService } from "../../prisma.service";
@@ -19,6 +19,11 @@ export class LoansService {
       this.prisma.loanProduct.findUnique({ where: { code: dto.productCode } }),
     ]);
     if (!user) throw new NotFoundException("Borrower account not found.");
+    const existing = await this.prisma.loan.findUnique({
+      where: { idempotencyKey: dto.idempotencyKey },
+      include: { product: true },
+    });
+    if (existing) return this.idempotentApplication(existing, userId, dto);
     if (!product?.active) throw new NotFoundException("That loan product is not available.");
     if (user.kycStatus !== "VERIFIED") throw new BadRequestException("Complete and verify your KYC before applying.");
     if (dto.amount < Number(product.minAmount) || dto.amount > Number(product.maxAmount)) {
@@ -37,34 +42,43 @@ export class LoansService {
     }
     const quote = calculateReducingBalanceLoan(dto.amount, Number(product.annualRate), dto.tenureMonths, Number(product.processingFeeRate));
     const score = this.score(user);
-    const status = score > 750 && dto.amount < 100_000 ? LoanStatus.APPROVED : LoanStatus.PENDING;
-
-    return this.prisma.$transaction(async (tx) => {
-      const loan = await tx.loan.create({
-        data: {
-          userId,
-          productId: product.id,
-          status,
-          principal: dto.amount,
-          annualRate: product.annualRate,
-          processingFee: quote.processingFee,
-          tenureMonths: dto.tenureMonths,
-          monthlyPayment: quote.monthlyPayment,
-          purpose: dto.purpose,
-          termsAcceptedAt: dto.termsAccepted ? new Date() : null,
-          employer: dto.employer,
-          payrollNumber: dto.payrollNumber,
-          netSalary: dto.netSalary,
-          basicSalary: dto.basicSalary,
-          creditScore: score,
-        },
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const loan = await tx.loan.create({
+          data: {
+            userId,
+            productId: product.id,
+            status: LoanStatus.PENDING,
+            principal: dto.amount,
+            annualRate: product.annualRate,
+            processingFee: quote.processingFee,
+            tenureMonths: dto.tenureMonths,
+            monthlyPayment: quote.monthlyPayment,
+            purpose: dto.purpose,
+            termsAcceptedAt: new Date(),
+            employer: dto.employer,
+            payrollNumber: dto.payrollNumber,
+            netSalary: dto.netSalary,
+            basicSalary: dto.basicSalary,
+            creditScore: score,
+            idempotencyKey: dto.idempotencyKey,
+          },
+        });
+        await tx.auditLog.create({
+          data: { actorId: userId, action: "LOAN_APPLIED", entityType: "Loan", entityId: loan.id, ipAddress, metadata: { status: LoanStatus.PENDING, score } },
+        });
+        return loan;
       });
-      await tx.auditLog.create({
-        data: { actorId: userId, action: "LOAN_APPLIED", entityType: "Loan", entityId: loan.id, ipAddress, metadata: { status, score } },
-      });
-      if (status === LoanStatus.APPROVED) await this.createSchedule(tx, loan.id, dto.amount, Number(product.annualRate), dto.tenureMonths);
-      return loan;
-    });
+    } catch (reason) {
+      if (reason instanceof Prisma.PrismaClientKnownRequestError && reason.code === "P2002") {
+        const duplicate = await this.prisma.loan.findUnique({
+          where: { idempotencyKey: dto.idempotencyKey },
+          include: { product: true },
+        });
+        if (duplicate) return this.idempotentApplication(duplicate, userId, dto);
+      }
+      throw reason;
+    }
   }
 
   async myLoans(userId: string) {
@@ -108,6 +122,7 @@ export class LoansService {
   }
 
   async disburse(loanId: string, actorId: string, idempotencyKey: string, ipAddress?: string) {
+    this.assertSimulatedFinancialsEnabled("Disbursement");
     return this.prisma.$transaction(async (tx) => {
       const loan = await tx.loan.findUnique({ where: { id: loanId } });
       if (!loan) throw new NotFoundException("Loan application not found.");
@@ -139,6 +154,7 @@ export class LoansService {
   }
 
   async repay(loanId: string, userId: string, dto: PaymentDto, ipAddress?: string) {
+    this.assertSimulatedFinancialsEnabled("Payment processing");
     return this.prisma.$transaction(async (tx) => {
       const duplicate = await tx.transaction.findUnique({ where: { idempotencyKey: dto.idempotencyKey } });
       if (duplicate) {
@@ -196,6 +212,37 @@ export class LoansService {
   private score(user: { creditScore: number; employmentYears: number; monthlyIncome: Prisma.Decimal | null }): number {
     const incomeBoost = Math.min(50, Number(user.monthlyIncome ?? 0) / 2_000);
     return Math.max(0, Math.min(1000, Math.round(user.creditScore + Math.min(user.employmentYears, 10) * 5 + incomeBoost)));
+  }
+
+  private assertSimulatedFinancialsEnabled(operation: string) {
+    if (process.env.NODE_ENV === "production" || process.env.ENABLE_SIMULATED_FINANCIALS !== "true") {
+      throw new ServiceUnavailableException(
+        `${operation} is unavailable because a verified financial provider is not configured. No financial record was changed.`,
+      );
+    }
+  }
+
+  private idempotentApplication(
+    existing: Prisma.LoanGetPayload<{ include: { product: true } }>,
+    userId: string,
+    dto: ApplyLoanDto,
+  ) {
+    const matchesOptionalAmount = (stored: Prisma.Decimal | null, requested: number | undefined) =>
+      stored === null ? requested === undefined : requested !== undefined && Number(stored) === requested;
+    const matches =
+      existing.userId === userId &&
+      existing.product.code === dto.productCode &&
+      Number(existing.principal) === dto.amount &&
+      existing.tenureMonths === dto.tenureMonths &&
+      existing.purpose === dto.purpose &&
+      existing.employer === (dto.employer ?? null) &&
+      existing.payrollNumber === (dto.payrollNumber ?? null) &&
+      matchesOptionalAmount(existing.netSalary, dto.netSalary) &&
+      matchesOptionalAmount(existing.basicSalary, dto.basicSalary);
+    if (!matches) {
+      throw new BadRequestException("That idempotency key was already used for a different loan application.");
+    }
+    return existing;
   }
 
   private async createSchedule(tx: Prisma.TransactionClient, loanId: string, principal: number, rate: number, months: number) {

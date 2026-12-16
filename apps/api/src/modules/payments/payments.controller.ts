@@ -1,6 +1,6 @@
 import { Controller, Get, UseGuards } from "@nestjs/common";
 import { CurrentUser, AuthenticatedUser } from "../../common/decorators/current-user.decorator";
-import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { SupabaseAuthGuard } from "../../common/guards/supabase-auth.guard";
 import { PrismaService } from "../../prisma.service";
 
 @Controller("payments")
@@ -8,7 +8,7 @@ export class PaymentsController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get("mine")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SupabaseAuthGuard)
   mine(@CurrentUser() user: AuthenticatedUser) {
     return this.prisma.transaction.findMany({
       where: { userId: user.id },
