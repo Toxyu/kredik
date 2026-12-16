@@ -21,41 +21,64 @@ const links = [
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [offline, setOffline] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
 
   useEffect(() => {
+    let active = true;
     const supabase = createSupabaseBrowserClient();
     const online = () => setOffline(false);
     const offlineEvent = () => setOffline(true);
-    void supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) {
-        window.location.replace("/login");
-        return;
+    async function loadAccount() {
+      try {
+        const { data, error } = await supabase.auth.getUser();
+        if (error) throw error;
+        if (!data.user) {
+          window.location.replace("/login");
+          return;
+        }
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", data.user.id)
+          .single();
+        if (profileError) throw profileError;
+        if (!active) return;
+        setIsAdmin(profile.role === "admin");
+        setOffline(!navigator.onLine);
+        window.addEventListener("online", online);
+        window.addEventListener("offline", offlineEvent);
+        setReady(true);
+      } catch {
+        if (!active) return;
+        setLoadError("We couldn’t verify your account. Check your connection and try again.");
+        setReady(true);
       }
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", data.user.id)
-        .single();
-      setIsAdmin(profile?.role === "admin");
-      setOffline(!navigator.onLine);
-      window.addEventListener("online", online);
-      window.addEventListener("offline", offlineEvent);
-      setReady(true);
-    });
+    }
+    void loadAccount();
     return () => {
+      active = false;
       window.removeEventListener("online", online);
       window.removeEventListener("offline", offlineEvent);
     };
   }, [pathname]);
 
   async function logout() {
-    await signOut().catch(() => undefined);
-    window.location.href = "/";
+    setLogoutError("");
+    try {
+      await signOut();
+      window.location.replace("/");
+    } catch {
+      setLogoutError("We couldn’t securely sign you out. Please try again.");
+    }
   }
   if (!ready) return <main className="min-h-screen bg-mist" aria-label="Loading your account" />;
+  if (loadError) {
+    return <main className="flex min-h-screen items-center justify-center bg-mist p-5"><section className="w-full max-w-md rounded-2xl bg-white p-7 text-center shadow-card"><p role="alert" className="text-sm text-red-700">{loadError}</p><button type="button" onClick={() => window.location.reload()} className="mt-5 min-h-11 rounded-xl bg-forest px-5 text-sm font-bold text-white">Retry</button></section></main>;
+  }
 
   return (
     <div className="min-h-screen bg-mist text-slate-900">
@@ -89,7 +112,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             {menuOpen && <div className="absolute right-0 top-12 z-30 w-44 rounded-xl border border-slate-100 bg-white p-2 shadow-card"><Link onClick={() => setMenuOpen(false)} href="/profile" className="block rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-mist">Profile & settings</Link><button onClick={() => void logout()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-mist"><LogOut size={15} /> Sign out</button></div>}
           </div>
         </header>
-        {offline && <div role="status" className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-5 py-3 text-xs text-amber-900 sm:px-8"><span>You’re offline. Your demo account remains available on this device.</span><button type="button" onClick={() => window.location.reload()} className="min-h-9 rounded-full border border-amber-300 px-3 font-bold">Retry connection</button></div>}
+        {logoutError && <p role="alert" className="border-b border-red-200 bg-red-50 px-5 py-3 text-xs text-red-700 sm:px-8">{logoutError}</p>}
+        {offline && <div role="status" className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-5 py-3 text-xs text-amber-900 sm:px-8"><span>You’re offline. Live account data and actions may be unavailable.</span><button type="button" onClick={() => window.location.reload()} className="min-h-9 rounded-full border border-amber-300 px-3 font-bold">Retry connection</button></div>}
         <main className="mx-auto max-w-6xl px-5 pb-24 pt-7 sm:px-8 lg:pb-10 lg:pt-9">{children}</main>
         <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white px-2 py-2 lg:hidden">
           {links.slice(0, 5).map(({ href, label, icon: Icon }) => <Link key={href} href={href} className={`flex min-h-12 flex-col items-center justify-center gap-1 text-[10px] font-semibold ${pathname === href ? "text-forest" : "text-slate-400"}`}><Icon size={19} /><span>{label === "Apply for a loan" ? "Apply" : label.split(" ")[0]}</span></Link>)}

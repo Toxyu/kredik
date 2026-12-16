@@ -1,17 +1,33 @@
 import { API_BASE } from "./config";
+import { createSupabaseBrowserClient } from "./supabase/client";
+import { ApiError } from "./api-error";
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   try {
+    if (!API_BASE) {
+      throw new Error("The API service is not configured. Contact support.");
+    }
+
+    const supabase = createSupabaseBrowserClient();
+    const { data: auth, error: authError } = await supabase.auth.getSession();
+    if (authError) throw new Error("Unable to read your sign-in session. Please sign in again.");
+    if (!auth.session) throw new ApiError("Please sign in to continue.", 401);
+
+    const headers = new Headers(init?.headers);
+    headers.set("Content-Type", "application/json");
+    headers.set("Authorization", `Bearer ${auth.session.access_token}`);
+
     const response = await fetch(`${API_BASE}${path}`, {
       ...init,
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Requested-With": "KREDIK",
-        ...init?.headers,
-      },
+      credentials: "omit",
+      headers,
     });
-    const payload = (await response.json().catch(() => ({}))) as Record<string, unknown> & Partial<T>;
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!contentType.includes("application/json")) {
+      if (!response.ok) throw new ApiError(`The service returned HTTP ${response.status}.`, response.status);
+      throw new Error("The service returned an invalid response.");
+    }
+    const payload = (await response.json()) as Record<string, unknown> & Partial<T>;
     if (!response.ok) {
       const rawMessage = payload.message;
       const message = Array.isArray(rawMessage)
@@ -19,10 +35,10 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
         : typeof rawMessage === "string"
           ? rawMessage
           : undefined;
-      if (response.status === 401) throw new Error("Please sign in to continue.");
-      if (response.status === 403) throw new Error("You are not authorized for this action.");
-      if (response.status >= 500) throw new Error("The service is temporarily unavailable.");
-      throw new Error(message || "We could not complete your request.");
+      if (response.status === 401) throw new ApiError("Please sign in to continue.", response.status);
+      if (response.status === 403) throw new ApiError("You are not authorized for this action.", response.status);
+      if (response.status >= 500) throw new ApiError("The service is temporarily unavailable.", response.status);
+      throw new ApiError(message || "We could not complete your request.", response.status);
     }
     return payload as T;
   } catch (reason) {

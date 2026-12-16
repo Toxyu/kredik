@@ -11,7 +11,7 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
     .select("role")
     .eq("id", auth.user.id)
     .single();
-  if (profile?.role !== "admin") redirect("/dashboard");
+  if (profile?.role !== "admin" && profile?.role !== "loan_officer") redirect("/dashboard");
 
   return children;
 }

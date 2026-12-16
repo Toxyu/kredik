@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, Check, FileText, ShieldCheck } from "lucide-reac
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import { calculateReducingBalanceLoan, LOAN_PRODUCTS, LoanProductCode } from "@kredik/shared";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { api } from "@/lib/api";
 import { kes } from "@/lib/format";
 
 export default function ApplyPage() {
@@ -37,29 +37,22 @@ export default function ApplyPage() {
     event.preventDefault(); setBusy(true); setError(""); setSuccess("");
     const form = new FormData(event.currentTarget);
     try {
-      const productCodeMap: Record<LoanProductCode, string> = {
-        CIVIL_SERVANT: "CHECKOFF",
-        SALARY_ADVANCE: "SALARY_ADVANCE",
-        SME: "SME",
-        ASSET_FINANCE: "LOGBOOK",
-        AGRI: "AGRI",
-        EMERGENCY: "EMERGENCY",
-      };
-      const supabase = createSupabaseBrowserClient();
-      const { data: loanId, error } = await supabase.rpc("create_loan_with_schedule", {
-        p_product_code: productCodeMap[productCode],
-        p_amount_cents: Math.round(amount * 100),
-        p_tenure_months: months,
-        p_employer: String(form.get("employer") ?? ""),
-        p_payroll_number: String(form.get("payrollNumber") ?? ""),
-        p_ministry: String(form.get("employer") ?? ""),
-        p_basic_pay_cents: productCode === "CIVIL_SERVANT" ? Math.round(Number(form.get("basicSalary")) * 100) : null,
-        p_net_pay_cents: productCode === "CIVIL_SERVANT" ? Math.round(Number(form.get("netSalary")) * 100) : null,
-        p_purpose: String(form.get("purpose")),
-        p_idempotency_key: crypto.randomUUID(),
+      const application = await api<{ id: string }>("/loans", {
+        method: "POST",
+        body: JSON.stringify({
+          productCode,
+          amount,
+          tenureMonths: months,
+          purpose: String(form.get("purpose")),
+          termsAccepted: form.get("termsAccepted") === "on",
+          idempotencyKey: crypto.randomUUID(),
+          employer: productCode === "CIVIL_SERVANT" ? String(form.get("employer")) : undefined,
+          payrollNumber: productCode === "CIVIL_SERVANT" ? String(form.get("payrollNumber")) : undefined,
+          netSalary: productCode === "CIVIL_SERVANT" ? Number(form.get("netSalary")) : undefined,
+          basicSalary: productCode === "CIVIL_SERVANT" ? Number(form.get("basicSalary")) : undefined,
+        }),
       });
-      if (error) throw new Error(error.message);
-      setSuccess(`Your application ${String(loanId)} is with our team for review.`);
+      setSuccess(`Your application ${application.id} is with our team for review.`);
       setTimeout(() => router.push("/loans"), 1500);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "We couldn’t submit your application."); }
     finally { setBusy(false); }
