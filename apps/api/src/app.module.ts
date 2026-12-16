@@ -12,6 +12,7 @@ import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { UsersController } from "./modules/users/users.controller";
 import { KycController } from "./modules/kyc/kyc.controller";
 import { PaymentsController } from "./modules/payments/payments.controller";
+import { AppController } from "./app.controller";
 
 @Module({
   imports: [
@@ -19,7 +20,7 @@ import { PaymentsController } from "./modules/payments/payments.controller";
     JwtModule.register({}),
     ThrottlerModule.forRoot([{ ttl: 900_000, limit: 100 }]),
   ],
-  controllers: [AuthController, LoansController, UsersController, KycController, PaymentsController],
+  controllers: [AppController, AuthController, LoansController, UsersController, KycController, PaymentsController],
   providers: [
     PrismaService,
     AuthService,

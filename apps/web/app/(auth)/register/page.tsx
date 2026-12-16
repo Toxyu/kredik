@@ -6,18 +6,33 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Landmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { signUp } from "@/lib/auth";
-import { isKenyanPhone } from "@/lib/validation";
+import { normalizeKenyanPhone } from "@/lib/validation";
 
 export default function RegisterPage() {
   const router = useRouter(); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
-    const form = new FormData(event.currentTarget); const phone = String(form.get("phone"));
-    if (!isKenyanPhone(phone)) { setError("Enter your Kenyan mobile number in +254XXXXXXXXX format."); return; }
+    const form = new FormData(event.currentTarget); const phone = normalizeKenyanPhone(String(form.get("phone")));
+    if (!phone) { setError("Enter a valid Kenyan mobile number."); return; }
     if (form.get("password") !== form.get("confirmPassword")) { setError("Those passwords don’t match."); return; }
+    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{10,}$/.test(String(form.get("password")))) {
+      setError("Use at least 10 characters with upper-case, lower-case and numeric characters.");
+      return;
+    }
     if (!form.get("consent")) { setError("Please agree to the privacy notice to continue."); return; }
     setBusy(true);
-    try { await signUp({ firstName: String(form.get("firstName")), lastName: String(form.get("lastName")), email: String(form.get("email")), phone, password: String(form.get("password")) }); router.push("/profile"); }
+    try {
+      await signUp({
+        firstName: String(form.get("firstName")),
+        lastName: String(form.get("lastName")),
+        email: String(form.get("email")),
+        phone,
+        password: String(form.get("password")),
+        confirmPassword: String(form.get("confirmPassword")),
+        consent: form.get("consent") === "on",
+      });
+      router.push("/verify-otp");
+    }
     catch (reason) { setError(reason instanceof Error ? reason.message : "We couldn’t create your account. Try again."); }
     finally { setBusy(false); }
   }

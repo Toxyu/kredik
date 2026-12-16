@@ -31,6 +31,7 @@ export class KycController {
         where: { id: user.id },
         data: {
           phone: dto.phone,
+          kycStatus: "PENDING",
           nationalIdEnc: this.encrypt(dto.nationalId, Buffer.from(keyHex, "hex")),
           kraPinEnc: this.encrypt(dto.kraPin, Buffer.from(keyHex, "hex")),
           consentAt: new Date(),

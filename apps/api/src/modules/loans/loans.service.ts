@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { LoanStatus, Prisma } from "@prisma/client";
 import { buildRepaymentSchedule, calculateReducingBalanceLoan } from "@kredik/shared";
 import { PrismaService } from "../../prisma.service";
@@ -37,21 +37,20 @@ export class LoansService {
     }
     const quote = calculateReducingBalanceLoan(dto.amount, Number(product.annualRate), dto.tenureMonths, Number(product.processingFeeRate));
     const score = this.score(user);
-    const status = score > 750 && dto.amount < 100_000 ? LoanStatus.APPROVED : LoanStatus.PENDING;
 
     return this.prisma.$transaction(async (tx) => {
       const loan = await tx.loan.create({
         data: {
           userId,
           productId: product.id,
-          status,
+          status: LoanStatus.PENDING,
           principal: dto.amount,
           annualRate: product.annualRate,
           processingFee: quote.processingFee,
           tenureMonths: dto.tenureMonths,
           monthlyPayment: quote.monthlyPayment,
           purpose: dto.purpose,
-          termsAcceptedAt: dto.termsAccepted ? new Date() : null,
+          termsAcceptedAt: new Date(),
           employer: dto.employer,
           payrollNumber: dto.payrollNumber,
           netSalary: dto.netSalary,
@@ -60,9 +59,8 @@ export class LoansService {
         },
       });
       await tx.auditLog.create({
-        data: { actorId: userId, action: "LOAN_APPLIED", entityType: "Loan", entityId: loan.id, ipAddress, metadata: { status, score } },
+        data: { actorId: userId, action: "LOAN_APPLIED", entityType: "Loan", entityId: loan.id, ipAddress, metadata: { status: LoanStatus.PENDING, score } },
       });
-      if (status === LoanStatus.APPROVED) await this.createSchedule(tx, loan.id, dto.amount, Number(product.annualRate), dto.tenureMonths);
       return loan;
     });
   }
@@ -84,14 +82,14 @@ export class LoansService {
   }
 
   async review(loanId: string, reviewerId: string, status: "APPROVED" | "REJECTED", officerNote?: string, ipAddress?: string) {
-    const loan = await this.prisma.loan.findUnique({ where: { id: loanId }, include: { product: true } });
-    if (!loan) throw new NotFoundException("Loan application not found.");
-    if (loan.status !== LoanStatus.PENDING && loan.status !== LoanStatus.UNDER_REVIEW) {
-      throw new BadRequestException("Only pending applications can be reviewed.");
-    }
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.loan.update({
-        where: { id: loanId },
+      const loan = await tx.loan.findUnique({ where: { id: loanId }, include: { product: true } });
+      if (!loan) throw new NotFoundException("Loan application not found.");
+      if (loan.status !== LoanStatus.PENDING && loan.status !== LoanStatus.UNDER_REVIEW) {
+        throw new BadRequestException("Only pending applications can be reviewed.");
+      }
+      const transition = await tx.loan.updateMany({
+        where: { id: loanId, status: { in: [LoanStatus.PENDING, LoanStatus.UNDER_REVIEW] } },
         data: {
           status: status === "APPROVED" ? LoanStatus.APPROVED : LoanStatus.REJECTED,
           reviewedById: reviewerId,
@@ -99,98 +97,32 @@ export class LoansService {
           officerNote,
         },
       });
+      if (transition.count !== 1) throw new BadRequestException("This application was already reviewed.");
+      const updated = await tx.loan.findUniqueOrThrow({ where: { id: loanId } });
       if (status === "APPROVED") {
         await this.createSchedule(tx, loan.id, Number(loan.principal), Number(loan.annualRate), loan.tenureMonths);
       }
-      await tx.auditLog.create({ data: { actorId: reviewerId, action: `LOAN_${status}`, entityType: "Loan", entityId: loanId, ipAddress, metadata: { officerNote } } });
+      await tx.auditLog.create({
+        data: { actorId: reviewerId, action: `LOAN_${status}`, entityType: "Loan", entityId: loanId, ipAddress, metadata: { officerNote } },
+      });
       return updated;
     });
   }
 
   async disburse(loanId: string, actorId: string, idempotencyKey: string, ipAddress?: string) {
-    return this.prisma.$transaction(async (tx) => {
-      const loan = await tx.loan.findUnique({ where: { id: loanId } });
-      if (!loan) throw new NotFoundException("Loan application not found.");
-      const existing = await tx.transaction.findUnique({ where: { idempotencyKey } });
-      if (existing) {
-        if (existing.loanId !== loanId || existing.type !== "DISBURSEMENT") {
-          throw new BadRequestException("That idempotency key was already used for a different transaction.");
-        }
-        return existing;
-      }
-      if (loan.status !== LoanStatus.APPROVED) throw new BadRequestException("Only approved loans can be disbursed.");
-      const transactionId = `MOCK-${Date.now()}-${loan.id.slice(-6)}`;
-      const transaction = await tx.transaction.create({
-        data: {
-          userId: loan.userId,
-          loanId,
-          type: "DISBURSEMENT",
-          status: "COMPLETED",
-          amount: loan.principal,
-          transactionId,
-          idempotencyKey,
-          metadata: { channel: "SIMULATED_MPESA", message: "Demo disbursement; no funds moved." },
-        },
-      });
-      await tx.loan.update({ where: { id: loanId }, data: { status: LoanStatus.ACTIVE } });
-      await tx.auditLog.create({ data: { actorId, action: "LOAN_DISBURSED_MOCK", entityType: "Loan", entityId: loanId, ipAddress, metadata: { transactionId } } });
-      return transaction;
-    });
+    void loanId;
+    void actorId;
+    void idempotencyKey;
+    void ipAddress;
+    throw new ServiceUnavailableException("Real disbursement is NOT READY. No funds will be moved.");
   }
 
   async repay(loanId: string, userId: string, dto: PaymentDto, ipAddress?: string) {
-    return this.prisma.$transaction(async (tx) => {
-      const duplicate = await tx.transaction.findUnique({ where: { idempotencyKey: dto.idempotencyKey } });
-      if (duplicate) {
-        if (duplicate.userId !== userId || duplicate.loanId !== loanId || duplicate.type !== "REPAYMENT") {
-          throw new BadRequestException("That idempotency key was already used for a different transaction.");
-        }
-        return duplicate;
-      }
-      const loan = await tx.loan.findFirst({ where: { id: loanId, userId }, include: { schedule: { orderBy: { installment: "asc" } } } });
-      if (!loan) throw new NotFoundException("Loan not found.");
-      if (loan.status !== LoanStatus.ACTIVE && loan.status !== LoanStatus.DISBURSED) throw new BadRequestException("This loan is not open for repayment.");
-      const totalOwed = loan.schedule.reduce(
-        (sum, line) => sum + Number(line.principalDue) + Number(line.interestDue) - Number(line.principalPaid) - Number(line.interestPaid),
-        0,
-      );
-      if (dto.amount > totalOwed + 0.01) throw new BadRequestException("Payment is greater than the outstanding scheduled balance.");
-      const transaction = await tx.transaction.create({
-        data: {
-          userId,
-          loanId,
-          type: "REPAYMENT",
-          status: "COMPLETED",
-          amount: dto.amount,
-          transactionId: dto.mpesaCode?.toUpperCase() ?? `MOCKPAY-${Date.now()}`,
-          idempotencyKey: dto.idempotencyKey,
-          metadata: { channel: dto.mpesaCode ? "MPESA_CODE_DEMO" : "SIMULATED_STK", allocation: "interest > principal (processing fee charged upfront)" },
-        },
-      });
-      let remaining = dto.amount;
-      for (const line of loan.schedule) {
-        if (remaining <= 0) break;
-        const interestOwed = Number(line.interestDue) - Number(line.interestPaid);
-        const principalOwed = Number(line.principalDue) - Number(line.principalPaid);
-        const interestPaid = Math.min(remaining, interestOwed);
-        remaining -= interestPaid;
-        const principalPaid = Math.min(remaining, principalOwed);
-        remaining -= principalPaid;
-        if (interestPaid || principalPaid) {
-          await tx.repayment.update({
-            where: { id: line.id },
-            data: {
-              interestPaid: { increment: interestPaid },
-              principalPaid: { increment: principalPaid },
-            },
-          });
-        }
-      }
-      const newBalance = totalOwed - dto.amount;
-      if (newBalance <= 0.01) await tx.loan.update({ where: { id: loanId }, data: { status: LoanStatus.COMPLETED } });
-      await tx.auditLog.create({ data: { actorId: userId, action: "REPAYMENT_RECEIVED", entityType: "Transaction", entityId: transaction.id, ipAddress, metadata: { amount: dto.amount } } });
-      return transaction;
-    });
+    void loanId;
+    void userId;
+    void dto;
+    void ipAddress;
+    throw new ServiceUnavailableException("Real repayment processing is NOT READY. No payment will be accepted.");
   }
 
   private score(user: { creditScore: number; employmentYears: number; monthlyIncome: Prisma.Decimal | null }): number {
