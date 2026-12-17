@@ -1,6 +1,8 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  if (!API_URL) throw new Error("NEXT_PUBLIC_API_URL is not configured.");
+
   let authorization: string | undefined;
   if (typeof window !== "undefined") {
     try {
