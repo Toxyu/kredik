@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { ArrowUpRight, Bell, CircleHelp, FileText, Home, Landmark, LogOut, PiggyBank, UserRound, WalletCards } from "lucide-react";
+import { ArrowUpRight, CircleHelp, FileText, Home, Landmark, LogOut, PiggyBank, UserRound, WalletCards } from "lucide-react";
 import { signOut } from "@/lib/auth";
 import { useAccount } from "@/components/layout/account-context";
 
@@ -50,13 +50,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-10 flex h-[68px] items-center justify-between border-b border-slate-200/70 bg-white/90 px-4 backdrop-blur sm:px-8">
         <span className="text-xs font-semibold text-slate-500 lg:hidden">KREDIK <span className="text-gold">•</span> Account</span>
         <p className="hidden text-sm font-medium text-slate-500 lg:block">Your money, moving forward.</p>
-        <div className="ml-auto flex items-center gap-2 sm:gap-3"><button aria-label="Notifications" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-mist"><Bell size={18} /></button><div aria-label={profile ? `${profile.firstName} ${profile.lastName}` : "Account"} className="grid size-9 place-items-center rounded-full bg-[#E4EFE9] text-sm font-bold text-forest">{initials || "—"}</div><button onClick={logout} disabled={signingOut} aria-label="Sign out" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-mist disabled:opacity-50 lg:hidden"><LogOut size={18} /></button></div>
+        <div className="ml-auto flex items-center gap-2 sm:gap-3"><div aria-label={profile ? `${profile.firstName} ${profile.lastName}` : "Account"} className="grid size-9 place-items-center rounded-full bg-[#E4EFE9] text-sm font-bold text-forest">{initials || "—"}</div><button onClick={logout} disabled={signingOut} aria-label="Sign out" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-mist disabled:opacity-50 lg:hidden"><LogOut size={18} /></button></div>
       </header>
       {logoutError && <p role="alert" className="mx-4 mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 sm:mx-8">{logoutError}</p>}
-      <main className="mx-auto max-w-6xl px-5 pb-24 pt-7 sm:px-8 lg:pb-10 lg:pt-9">{children}</main>
-      <nav aria-label="Primary navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white px-1 py-2 lg:hidden">{links.slice(0, 5).map(({ href, mobile, icon: Icon }) => {
+      <main className="mx-auto max-w-6xl px-5 pb-32 pt-7 sm:px-8 lg:pb-10 lg:pt-9">{children}</main>
+      <nav aria-label="Primary navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-slate-200 bg-white px-1 py-2 lg:hidden">{links.map(({ href, mobile, icon: Icon }) => {
         const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(`${href}/`));
-        return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex min-w-0 min-h-12 flex-col items-center justify-center gap-1 px-0.5 text-[9px] font-semibold leading-none ${active ? "text-forest" : "text-slate-500"}`}><Icon size={18} /><span className="whitespace-nowrap">{mobile}</span></Link>;
+        return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex min-w-0 min-h-12 flex-col items-center justify-center gap-1 px-0.5 text-[10px] font-semibold leading-none ${active ? "text-forest" : "text-slate-500"}`}><Icon size={18} /><span className="whitespace-nowrap">{mobile}</span></Link>;
       })}</nav>
     </div>
   </div>;
