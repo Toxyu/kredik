@@ -59,7 +59,7 @@ model User {
   nationalIdEnc   String?
   kraPinEnc       String?
   consentAt       DateTime?
-  creditScore     Int          @default(500)
+  creditScore     Int?
   monthlyIncome   Decimal?     @db.Decimal(14, 2)
   employmentYears Int          @default(0)
   loans           Loan[]
@@ -101,7 +101,7 @@ model Loan {
   payrollNumber     String?
   netSalary         Decimal?      @db.Decimal(14, 2)
   basicSalary       Decimal?      @db.Decimal(14, 2)
-  creditScore       Int
+  creditScore       Int?
   idempotencyKey    String?       @unique
   reviewedById      String?
   reviewedAt        DateTime?
@@ -136,7 +136,7 @@ model Transaction {
   type          TransactionType
   status        TransactionStatus @default(PENDING)
   amount        Decimal           @db.Decimal(14, 2)
-  provider      String            @default("MOCK_MPESA")
+  provider      String
   transactionId String?           @unique
   idempotencyKey String           @unique
   metadata      Json?

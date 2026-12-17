@@ -36,7 +36,6 @@ export class LoansService {
       }
     }
     const quote = calculateReducingBalanceLoan(dto.amount, Number(product.annualRate), dto.tenureMonths, Number(product.processingFeeRate));
-    const score = this.score(user);
 
     return this.prisma.$transaction(async (tx) => {
       const loan = await tx.loan.create({
@@ -55,11 +54,11 @@ export class LoansService {
           payrollNumber: dto.payrollNumber,
           netSalary: dto.netSalary,
           basicSalary: dto.basicSalary,
-          creditScore: score,
+          creditScore: null,
         },
       });
       await tx.auditLog.create({
-        data: { actorId: userId, action: "LOAN_APPLIED", entityType: "Loan", entityId: loan.id, ipAddress, metadata: { status: LoanStatus.PENDING, score } },
+        data: { actorId: userId, action: "LOAN_APPLIED", entityType: "Loan", entityId: loan.id, ipAddress, metadata: { status: LoanStatus.PENDING, creditAssessment: "NOT_PERFORMED" } },
       });
       return loan;
     });
@@ -123,11 +122,6 @@ export class LoansService {
     void dto;
     void ipAddress;
     throw new ServiceUnavailableException("Real repayment processing is NOT READY. No payment will be accepted.");
-  }
-
-  private score(user: { creditScore: number; employmentYears: number; monthlyIncome: Prisma.Decimal | null }): number {
-    const incomeBoost = Math.min(50, Number(user.monthlyIncome ?? 0) / 2_000);
-    return Math.max(0, Math.min(1000, Math.round(user.creditScore + Math.min(user.employmentYears, 10) * 5 + incomeBoost)));
   }
 
   private async createSchedule(tx: Prisma.TransactionClient, loanId: string, principal: number, rate: number, months: number) {

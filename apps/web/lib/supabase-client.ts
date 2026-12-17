@@ -1,10 +1,10 @@
 "use client";
-
 import { createBrowserClient } from "@supabase/ssr";
 
+/** Browser-safe Supabase client. Only public publishable/anon keys belong here. */
 export function createClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) throw new Error("Supabase authentication is not configured.");
-  return createBrowserClient(url, anonKey);
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) throw new Error("Supabase authentication is not configured.");
+  return createBrowserClient(url, key);
 }
