@@ -24,7 +24,13 @@ async function bootstrap() {
     credentials: true,
   });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }));
-  await app.listen(Number(process.env.API_PORT ?? 4000));
+
+  const port = Number(process.env.PORT ?? process.env.API_PORT ?? 4000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("A valid PORT or API_PORT must be configured.");
+  }
+
+  await app.listen(port, "0.0.0.0");
 }
 
 void bootstrap();
