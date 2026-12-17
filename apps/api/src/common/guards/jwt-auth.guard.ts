@@ -19,22 +19,15 @@ export class JwtAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<{
-      headers: { authorization?: string; "x-requested-with"?: string };
-      cookies?: Record<string, string>;
+      headers: { authorization?: string };
       user?: { id: string; email: string; role: string };
-      method: string;
     }>();
-    const token =
-      request.cookies?.kredik_access ??
-      request.headers.authorization?.replace(/^Bearer\s+/i, "");
+    // Browser authentication is exclusively a Supabase-issued bearer token.
+    // Legacy kredik_access cookies are intentionally ignored to prevent stale-cookie
+    // session restoration and cookie/Supabase race conditions.
+    const match = request.headers.authorization?.match(/^Bearer\s+(.+)$/i);
+    const token = match?.[1];
     if (!token) throw new UnauthorizedException("Sign in to continue.");
-    if (
-      request.cookies?.kredik_access &&
-      !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
-      request.headers["x-requested-with"] !== "KREDIK"
-    ) {
-      throw new UnauthorizedException("A valid request origin token is required.");
-    }
 
     let profile:
       | { id: string; email: string; role: string; accountStatus: string }

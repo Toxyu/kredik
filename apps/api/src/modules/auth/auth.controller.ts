@@ -20,15 +20,18 @@ export class AuthController {
 
   @Post("register")
   @Throttle({ default: { limit: 5, ttl: 900_000 } })
-  async register(@Body() body: RegisterDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  async register(@Body() body: RegisterDto, @Req() req: Request) {
     const result = await this.auth.register(body, req.ip);
-    if (!result.confirmationRequired && result.accessToken && result.refreshToken) {
-      this.setCookies(res, result.accessToken, result.refreshToken);
-      return { user: result.user, confirmationRequired: false };
-    }
-    return { confirmationRequired: true, message: "Check your email to confirm your account." };
+    return {
+      confirmationRequired: result.confirmationRequired,
+      message: result.confirmationRequired
+        ? "Check your email to confirm your account."
+        : "Your account has been created. You can now sign in.",
+    };
   }
 
+  // Retained for non-browser API clients. The web app authenticates directly with
+  // Supabase Auth and does not create an API cookie session.
   @Post("login")
   @Throttle({ default: { limit: 5, ttl: 900_000 } })
   async login(@Body() body: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
