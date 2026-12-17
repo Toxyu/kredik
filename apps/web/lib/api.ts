@@ -1,6 +1,7 @@
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ??
   (process.env.NODE_ENV === "development" ? "http://localhost:4000/api" : "");
+const API_TIMEOUT_MS = 1800;
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   if (!API_URL) throw new Error("The KREDIK API is not configured for this environment.");
@@ -17,7 +18,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 6500);
+  const timeout = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
   const externalSignal = init?.signal;
   const abortFromCaller = () => controller.abort();
   externalSignal?.addEventListener("abort", abortFromCaller, { once: true });
@@ -33,19 +34,15 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
         ...init?.headers,
       },
     });
-    const payload = (await response.json().catch(() => ({}))) as {
-      message?: string | string[];
-    };
+    const payload = (await response.json().catch(() => ({}))) as { message?: string | string[] };
     if (!response.ok) {
-      const message = Array.isArray(payload.message)
-        ? payload.message.join(" ")
-        : payload.message;
+      const message = Array.isArray(payload.message) ? payload.message.join(" ") : payload.message;
       throw new Error(message || `Request failed (${response.status}).`);
     }
     return payload as T;
   } catch (reason) {
     if (reason instanceof DOMException && reason.name === "AbortError") {
-      throw new Error("This request took too long. Check your connection and try again.");
+      throw new Error("The account request exceeded 1.8 seconds. Check your connection and retry.");
     }
     throw reason;
   } finally {
