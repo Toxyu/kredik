@@ -6,6 +6,11 @@ import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { kes, shortDate } from "@/lib/format";
 
+type SupabaseLoanRow = {
+  id: string; status: string; amount_cents: number; monthly_payment_cents: number;
+  outstanding_cents: number; created_at: string;
+  repayment_schedules: Array<{ due_date: string; total_due_cents: number; paid_cents: number }> | null;
+};
 interface Loan {
   id: string; status: string; principal: number; monthlyPayment: number; outstanding: number; createdAt: string;
   schedule: Array<{ dueDate: string; amount: number }>;
