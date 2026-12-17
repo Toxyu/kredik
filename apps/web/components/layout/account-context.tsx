@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 
 export interface AccountProfile {
   id: string; email: string; phone: string; firstName: string; lastName: string;
-  role: string; accountStatus: string; kycStatus: string; creditScore: number;
+  role: string; accountStatus: string; kycStatus: string; creditScore: number | null;
   monthlyIncome: string | null; createdAt: string;
 }
 interface AccountContextValue {
