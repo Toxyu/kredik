@@ -41,11 +41,11 @@ export default function LoansPage() {
         });
         throw new Error(`Loans query failed (${error.code}): ${error.message}`);
       }
-      setLoans((data ?? []).map((loan: any) => ({
+      setLoans((data ?? []).map((loan: SupabaseLoanRow) => ({
         id: loan.id, status: loan.status, principal: Number(loan.amount_cents) / 100,
         monthlyPayment: Number(loan.monthly_payment_cents) / 100,
         outstanding: Number(loan.outstanding_cents) / 100, createdAt: loan.created_at,
-        schedule: (loan.repayment_schedules ?? []).map((line: any) => ({
+        schedule: (loan.repayment_schedules ?? []).map((line) => ({
           dueDate: line.due_date,
           amount: Math.max(0, Number(line.total_due_cents) - Number(line.paid_cents)) / 100,
         })),
