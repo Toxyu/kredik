@@ -7,6 +7,11 @@ import { useAccount } from "@/components/layout/account-context";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { kes, shortDate } from "@/lib/format";
 
+type SupabaseLoanRow = {
+  id: string; status: string; amount_cents: number; monthly_payment_cents: number;
+  outstanding_cents: number; created_at?: string;
+  repayment_schedules: Array<{ due_date: string; total_due_cents: number; paid_cents: number }> | null;
+};
 interface DashboardLoan {
   id: string; status: string; principal: number; monthlyPayment: number; outstanding: number;
   schedule: Array<{ dueDate: string; amount: number }>;
@@ -38,13 +43,13 @@ export default function DashboardPage() {
         });
         throw new Error(`Loans query failed (${error.code}): ${error.message}`);
       }
-      setLoans((data ?? []).map((loan: any) => ({
+      setLoans((data ?? []).map((loan: SupabaseLoanRow) => ({
         id: loan.id,
         status: loan.status,
         principal: Number(loan.amount_cents) / 100,
         monthlyPayment: Number(loan.monthly_payment_cents) / 100,
         outstanding: Number(loan.outstanding_cents) / 100,
-        schedule: (loan.repayment_schedules ?? []).map((line: any) => ({
+        schedule: (loan.repayment_schedules ?? []).map((line) => ({
           dueDate: line.due_date,
           amount: Math.max(0, Number(line.total_due_cents) - Number(line.paid_cents)) / 100,
         })),
