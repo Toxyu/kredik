@@ -16,7 +16,7 @@ export default function DashboardPage() {
   const [loans, setLoans] = useState<DashboardLoan[] | null>(null);
   const [loansLoading, setLoansLoading] = useState(true);
   const [loansError, setLoansError] = useState("");
-  async function loadLoans() {
+  const loadLoans = useCallback(async () => {
     setLoansLoading(true); setLoansError("");
     try {
       const result = await api<DashboardLoan[]>("/loans/mine");
@@ -26,8 +26,8 @@ export default function DashboardPage() {
       setLoans(null);
       setLoansError(reason instanceof Error ? reason.message : "Your loan records could not be loaded.");
     } finally { setLoansLoading(false); }
-  }
-  useEffect(() => { void loadLoans(); }, []);
+  }, []);
+  useEffect(() => { void loadLoans(); }, [loadLoans]);
   const activeLoans = (loans ?? []).filter((loan) => ["ACTIVE", "DISBURSED"].includes(loan.status));
   const borrowed = activeLoans.reduce((sum, loan) => sum + Number(loan.principal), 0);
   const remaining = activeLoans.reduce((sum, loan) => sum + loan.schedule.reduce((owed, line) => owed + Number(line.principalDue) + Number(line.interestDue) - Number(line.principalPaid) - Number(line.interestPaid), 0), 0);

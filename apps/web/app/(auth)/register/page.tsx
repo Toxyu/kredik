@@ -10,7 +10,6 @@ import { normalizeKenyanPhone } from "@/lib/validation";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const formRef = useRef<HTMLFormElement>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,7 +68,7 @@ export default function RegisterPage() {
     finally { setBusy(false); }
   }
   return <main className="flex min-h-screen items-center justify-center bg-mist p-5 sm:p-10"><section className="w-full max-w-xl rounded-3xl bg-white p-7 shadow-card sm:p-9"><Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-forest"><ArrowLeft size={15} /> Back to KREDIK</Link><div className="mt-6 flex items-center gap-3"><div className="grid size-11 place-items-center rounded-xl bg-forest text-white"><Landmark size={20} /></div><div><p className="text-xs font-bold uppercase tracking-[.16em] text-gold">Let’s get started</p><h1 className="text-2xl font-extrabold text-forest">Create your account</h1></div></div><p className="mt-3 text-sm leading-6 text-slate-500">A few details now will help us make your application simpler later.</p>
-    <form ref={formRef} onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2">
+    <form onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2">
       <label className="text-sm font-semibold text-slate-700">First name<input name="firstName" required minLength={2} autoComplete="given-name" className="field-control" placeholder="Amina" /></label>
       <label className="text-sm font-semibold text-slate-700">Last name<input name="lastName" required minLength={2} autoComplete="family-name" className="field-control" placeholder="Otieno" /></label>
       <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Email address<input name="email" type="email" required autoComplete="email" className="field-control" placeholder="amina@example.co.ke" /></label>

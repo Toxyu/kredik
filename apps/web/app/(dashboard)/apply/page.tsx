@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, ShieldCheck, RefreshCw } from "lucide-react";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
@@ -27,7 +27,7 @@ export default function ApplyPage() {
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function loadProducts() {
+  const loadProducts = useCallback(async () => {
     setProductsLoading(true); setProductsError("");
     try {
       const result = await api<Product[]>("/loans/products");
@@ -40,8 +40,8 @@ export default function ApplyPage() {
       setProducts(null);
       setProductsError(reason instanceof Error ? reason.message : "Loan products could not be loaded.");
     } finally { setProductsLoading(false); }
-  }
-  useEffect(() => { void loadProducts(); }, []);
+  }, []);
+  useEffect(() => { void loadProducts(); }, [loadProducts]);
   const product = products?.find((item) => item.code === productCode) ?? null;
   const quote = useMemo(() => product && amount > 0
     ? calculateReducingBalanceLoan(amount, Number(product.annualRate), months, Number(product.processingFeeRate))

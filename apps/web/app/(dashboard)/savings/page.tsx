@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PiggyBank, RefreshCw } from "lucide-react";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { api } from "@/lib/api";
@@ -10,7 +10,7 @@ export default function SavingsPage() {
   const [items, setItems] = useState<Transaction[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  async function loadSavingsActivity() {
+  const loadSavingsActivity = useCallback(async () => {
     setLoading(true); setError("");
     try {
       const result = await api<Transaction[]>("/payments/mine");
@@ -20,8 +20,8 @@ export default function SavingsPage() {
       setItems(null);
       setError(reason instanceof Error ? reason.message : "Savings activity could not be loaded.");
     } finally { setLoading(false); }
-  }
-  useEffect(() => { void loadSavingsActivity(); }, []);
+  }, []);
+  useEffect(() => { void loadSavingsActivity(); }, [loadSavingsActivity]);
   return <DashboardShell>
     <p className="text-xs font-bold uppercase tracking-[.16em] text-gold">Account records</p><h1 className="mt-2 text-3xl font-extrabold text-forest">Savings</h1><p className="mt-2 text-sm text-slate-500">Savings activity recorded against your account.</p>
     <section className="mt-7 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6"><div className="flex items-center gap-3"><span className="grid size-11 place-items-center rounded-xl bg-[#EAF2ED] text-forest"><PiggyBank size={20} /></span><div><h2 className="font-extrabold text-forest">Savings activity</h2><p className="mt-1 text-xs text-slate-500">Only recorded transactions are shown. No estimated balance is displayed.</p></div></div>
