@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, CircleDollarSign, Clock3, FileText, Landmark, ShieldCheck, Wallet } from "lucide-react";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { useAccount } from "@/components/layout/account-context";
@@ -31,7 +31,7 @@ export default function DashboardPage() {
   const activeLoans = (loans ?? []).filter((loan) => ["ACTIVE", "DISBURSED"].includes(loan.status));
   const borrowed = activeLoans.reduce((sum, loan) => sum + Number(loan.principal), 0);
   const remaining = activeLoans.reduce((sum, loan) => sum + loan.schedule.reduce((owed, line) => owed + Number(line.principalDue) + Number(line.interestDue) - Number(line.principalPaid) - Number(line.interestPaid), 0), 0);
-  const nextPayment = useMemo(() => activeLoans.flatMap((loan) => loan.schedule.map((item) => ({ ...item, amount: Number(item.principalDue) + Number(item.interestDue) - Number(item.principalPaid) - Number(item.interestPaid) }))).filter((item) => item.amount > 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0], [loans]);
+  const nextPayment = activeLoans.flatMap((loan) => loan.schedule.map((item) => ({ ...item, amount: Number(item.principalDue) + Number(item.interestDue) - Number(item.principalPaid) - Number(item.interestPaid) }))).filter((item) => item.amount > 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
   const greeting = profile ? `Welcome back, ${profile.firstName} ${profile.lastName}` : profileLoading ? "Loading your account…" : "Account overview";
 
   return <DashboardShell>
