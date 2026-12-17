@@ -30,27 +30,25 @@ export class AuthController {
     };
   }
 
-  // Retained for non-browser API clients. The web app authenticates directly with
-  // Supabase Auth and does not create an API cookie session.
+  // Compatibility endpoint for API clients. Browser sessions are established
+  // directly with Supabase Auth and never depend on API cookies.
   @Post("login")
   @Throttle({ default: { limit: 5, ttl: 900_000 } })
-  async login(@Body() body: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  async login(@Body() body: LoginDto, @Req() req: Request) {
     const tokens = await this.auth.login(body, req.ip);
-    this.setCookies(res, tokens.accessToken, tokens.refreshToken);
-    return { user: tokens.user };
+    return { user: tokens.user, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken };
   }
 
   @Post("refresh")
-  async refresh(@Body() body: RefreshDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const token = req.cookies?.kredik_refresh ?? body.refreshToken;
-    if (!token) throw new UnauthorizedException("Refresh token is required.");
-    const tokens = await this.auth.refresh(token);
-    this.setCookies(res, tokens.accessToken, tokens.refreshToken);
-    return { user: tokens.user };
+  async refresh(@Body() body: RefreshDto) {
+    if (!body.refreshToken) throw new UnauthorizedException("Refresh token is required.");
+    const tokens = await this.auth.refresh(body.refreshToken);
+    return { user: tokens.user, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken };
   }
 
   @Post("logout")
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    // Revoke any legacy cookie session during the migration away from cookie auth.
     await this.auth.logout(req.cookies?.kredik_access);
     res.clearCookie("kredik_access", { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/" });
     res.clearCookie("kredik_refresh", { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/" });
@@ -68,7 +66,7 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 900_000 } })
   async resetPassword(@Body() body: ResetPasswordDto, @Req() req: Request) {
     if (body.password !== body.confirmPassword) throw new BadRequestException("Passwords do not match.");
-    const token = req.cookies?.kredik_access ?? req.headers.authorization?.replace(/^Bearer\s+/i, "");
+    const token = req.headers.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
     if (!token) throw new UnauthorizedException("A valid recovery session is required.");
     const url = process.env.SUPABASE_URL;
     const anonKey = process.env.SUPABASE_ANON_KEY;
@@ -80,11 +78,5 @@ export class AuthController {
     });
     if (!response.ok) throw new UnauthorizedException("The recovery session is invalid or expired.");
     return { success: true, message: "Your password was updated." };
-  }
-
-  private setCookies(res: Response, accessToken: string, refreshToken: string) {
-    const options = { httpOnly: true, sameSite: "strict" as const, secure: process.env.NODE_ENV === "production", path: "/" };
-    res.cookie("kredik_access", accessToken, { ...options, maxAge: 15 * 60 * 1000 });
-    res.cookie("kredik_refresh", refreshToken, { ...options, maxAge: 7 * 24 * 60 * 60 * 1000 });
   }
 }
