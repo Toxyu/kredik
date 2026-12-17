@@ -50,7 +50,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-10 flex h-[68px] items-center justify-between border-b border-slate-200/70 bg-white/90 px-4 backdrop-blur sm:px-8">
         <span className="text-xs font-semibold text-slate-500 lg:hidden">KREDIK <span className="text-gold">•</span> Account</span>
         <p className="hidden text-sm font-medium text-slate-500 lg:block">Your money, moving forward.</p>
-        <div className="ml-auto flex items-center gap-2 sm:gap-3"><div aria-label={profile ? `${profile.firstName} ${profile.lastName}` : "Account"} className="grid size-9 place-items-center rounded-full bg-[#E4EFE9] text-sm font-bold text-forest">{initials || "—"}</div><button onClick={logout} disabled={signingOut} aria-label="Sign out" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-mist disabled:opacity-50 lg:hidden"><LogOut size={18} /></button></div>
+        <div className="ml-auto flex items-center gap-2 sm:gap-3"><div aria-label={profile ? `${profile.firstName} ${profile.lastName}` : "Account"} className="grid size-9 place-items-center rounded-full bg-[#E4EFE9] text-sm font-bold text-forest">{initials || "?"}</div><button onClick={logout} disabled={signingOut} aria-label="Sign out" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-mist disabled:opacity-50 lg:hidden"><LogOut size={18} /></button></div>
       </header>
       {logoutError && <p role="alert" className="mx-4 mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 sm:mx-8">{logoutError}</p>}
       <main className="mx-auto max-w-6xl px-5 pb-32 pt-7 sm:px-8 lg:pb-10 lg:pt-9">{children}</main>
