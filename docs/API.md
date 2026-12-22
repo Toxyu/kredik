@@ -23,4 +23,4 @@ All endpoints are under `/api`. The NestJS application validates DTOs globally, 
 
 Cookie-authenticated state-changing requests must include `X-Requested-With: KREDIK`; cookies use `SameSite=Strict`. Set HTTPS in production; the API rejects insecure requests when `NODE_ENV=production`.
 
-The loan calculator and schedule use the shared reducing-balance implementation. This API surface is a demo contract, not a complete banking integration.
+The loan calculator and schedule use the shared reducing-balance implementation. Disbursement and repayment execution are not exposed as working API operations: the service returns `503 Service Unavailable` for those actions so no money movement or false payment record can occur. This API surface is a demo contract, not a complete banking integration.
