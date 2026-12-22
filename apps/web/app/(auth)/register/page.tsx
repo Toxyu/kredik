@@ -34,7 +34,7 @@ export default function RegisterPage() {
       setError("Enter valid Kenyan number like +2547XXXXXXXX");
       return;
     }
-    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{10,}$/.test(password)) { setError("Use at least 10 characters with an uppercase letter, lowercase letter and a number."); return; }
+    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{10,}$/.test(password)) { setError("Use at least 10 characters with an uppercase letter, lowercase letter and a number."); return; }
     if (password !== confirmPassword) { setError("Those passwords don’t match."); return; }
     if (!form.get("consent")) { setError("Please agree to the privacy notice to continue."); return; }
 
@@ -74,7 +74,7 @@ export default function RegisterPage() {
       <label className="text-sm font-semibold text-slate-700">Last name<input name="lastName" required minLength={2} autoComplete="family-name" className="field-control"  /></label>
       <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Email address<input name="email" type="email" required autoComplete="email" className="field-control"  /></label>
       <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Mobile number<input name="phone" type="tel" required autoComplete="tel" className="field-control" placeholder="+254 712 345 678" /><span className="mt-1 block text-xs font-normal text-slate-400">Use the number linked to your M-Pesa account.</span></label>
-      <label className="text-sm font-semibold text-slate-700">Password<input name="password" type="password" required minLength={8} autoComplete="new-password" className="field-control" placeholder="At least 8 characters" /></label>
+      <label className="text-sm font-semibold text-slate-700">Password<input name="password" type="password" required minLength={10} autoComplete="new-password" className="field-control" placeholder="10+ chars, upper/lowercase and number" /></label>
       <label className="text-sm font-semibold text-slate-700">Confirm password<input name="confirmPassword" type="password" required minLength={8} autoComplete="new-password" className="field-control" placeholder="Enter it again" /></label>
       <label className="sm:col-span-2 flex cursor-pointer items-start gap-3 rounded-xl bg-mist p-3 text-xs leading-5 text-slate-600"><input name="consent" type="checkbox" className="mt-1 accent-forest" /><span><Check size={14} className="mr-1 inline text-forest" />I agree to KREDIK processing my information to assess and manage my application. I can request access or deletion of my personal data.</span></label>
       {error && <div role="alert" className="sm:col-span-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}{error.startsWith("No internet connection") && <>{" "}<button type="button" className="font-bold underline" onClick={() => formRef.current?.requestSubmit()}>Retry</button></>}</div>}
