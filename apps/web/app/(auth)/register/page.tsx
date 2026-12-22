@@ -5,7 +5,7 @@ import { FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Landmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase-client";
+import { api } from "@/lib/api";
 import { normalizeKenyanPhone } from "@/lib/validation";
 
 export default function RegisterPage() {
@@ -34,36 +34,36 @@ export default function RegisterPage() {
       setError("Enter valid Kenyan number like +2547XXXXXXXX");
       return;
     }
-    if (password.length < 8) { setError("Password must be at least 8 characters."); return; }
+    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{10,}$/.test(password)) { setError("Use at least 10 characters with an uppercase letter, lowercase letter and a number."); return; }
     if (password !== confirmPassword) { setError("Those passwords don’t match."); return; }
     if (!form.get("consent")) { setError("Please agree to the privacy notice to continue."); return; }
 
     setBusy(true);
     try {
-      const supabase = createClient();
-      const { data, error: signUpError } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { first_name: firstName, last_name: lastName, phone, consent_agreed: true } },
+      const result = await api<{ confirmationRequired: boolean; message?: string; user?: { id: string; email: string; role: string } }>("/auth/register", {
+        method: "POST",
+        body: JSON.stringify({ firstName, lastName, email, phone, password, confirmPassword, consent: true }),
       });
-      if (signUpError) throw signUpError;
-
-      if (!data.session) {
-        setSuccess("Account created! Check email to verify, then Log in.");
-        window.setTimeout(() => router.replace("/login"), 2500);
+      if (result.confirmationRequired) {
+        setSuccess(result.message || "Your account has been created. Check your email to verify it, then log in.");
       } else {
-        router.replace("/dashboard");
+        setSuccess("Your KREDIK account has been created. You can now log in securely.");
       }
+      window.setTimeout(() => router.replace("/login"), 2500);
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message.toLowerCase() : "";
-      if (message.includes("already registered") || message.includes("user already exists")) {
-        setError("An account with this email already exists. Try Log in.");
-      } else if (message.includes("not configured") || message.includes("configuration")) {
-        setError("Service temporarily unavailable. Try again later.");
-      } else if (reason instanceof TypeError || message.includes("failed to fetch") || message.includes("network")) {
-        setError("No internet connection. Check connection and try again.");
+      const message = reason instanceof Error ? reason.message : "";
+      if (/already exists|already registered|unique constraint/i.test(message)) {
+        setError("An account with this email or mobile number already exists. Try logging in or use different details.");
+      } else if (/password/i.test(message) && /10|uppercase|lowercase|number|character/i.test(message)) {
+        setError("Use at least 10 characters with an uppercase letter, lowercase letter and a number.");
+      } else if (/valid Kenyan|mobile number/i.test(message)) {
+        setError("Enter a valid Kenyan mobile number, for example +254 712 345 678.");
+      } else if (/privacy|consent/i.test(message)) {
+        setError("Please accept the privacy notice to continue.");
+      } else if (/could not reach|taking longer|connection|network|fetch/i.test(message)) {
+        setError("We couldn’t reach the secure account service. Check your connection and try again.");
       } else {
-        setError("We couldn’t create your account. Try again.");
+        setError(message || "We couldn’t create your account. Please try again.");
       }
     }
     finally { setBusy(false); }
