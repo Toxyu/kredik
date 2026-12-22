@@ -32,7 +32,7 @@ export class LoansService {
     if (dto.tenureMonths < product.minMonths || dto.tenureMonths > product.maxMonths) {
       throw new BadRequestException(`Tenure must be between ${product.minMonths} and ${product.maxMonths} months.`);
     }
-    if (dto.productCode === "CIVIL_SERVANT") {
+    if (["CIVIL_SERVANT", "CHECKOFF"].includes(dto.productCode)) {
       if (!dto.employer || !dto.payrollNumber || dto.netSalary === undefined || dto.basicSalary === undefined) {
         throw new BadRequestException("Employer, payroll number, net salary and basic salary are required for checkoff.");
       }
