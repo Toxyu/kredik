@@ -1,4 +1,4 @@
-import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, Min, MinLength } from "class-validator";
+import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, Min, MinLength } from "class-validator";
 
 export class ApplyLoanDto {
   @IsString()
@@ -19,6 +19,14 @@ export class ApplyLoanDto {
 
   @IsBoolean()
   termsAccepted!: boolean;
+
+  @IsString() @MinLength(2) nextOfKinName!: string;
+  @Matches(/^\\+254[17]\\d{8}$/) nextOfKinPhone!: string;
+  @IsString() @MinLength(2) witness1Name!: string;
+  @Matches(/^\\+254[17]\\d{8}$/) witness1Phone!: string;
+  @IsString() @MinLength(2) witness2Name!: string;
+  @Matches(/^\\+254[17]\\d{8}$/) witness2Phone!: string;
+  @IsBoolean() contactsConsent!: boolean;
 
   @IsOptional()
   @IsString()
