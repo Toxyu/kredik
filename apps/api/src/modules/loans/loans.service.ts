@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { createCipheriv, randomBytes } from "crypto";
 import { LoanStatus, Prisma } from "@prisma/client";
 import { buildRepaymentSchedule, calculateReducingBalanceLoan } from "@kredik/shared";
 import { PrismaService } from "../../prisma.service";
@@ -14,6 +15,9 @@ export class LoansService {
 
   async apply(userId: string, dto: ApplyLoanDto, ipAddress?: string) {
     if (!dto.termsAccepted) throw new BadRequestException("Accept the loan terms before submitting.");
+    if (!dto.contactsConsent) throw new BadRequestException("Confirm permission to provide next-of-kin and witness contact details.");
+    const encryptionKey = process.env.PII_ENCRYPTION_KEY;
+    if (!encryptionKey || !/^[0-9a-fA-F]{64}$/.test(encryptionKey)) throw new ServiceUnavailableException("Secure contact-data storage is not configured.");
     const [user, product] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: userId } }),
       this.prisma.loanProduct.findUnique({ where: { code: dto.productCode } }),
@@ -49,6 +53,12 @@ export class LoansService {
           tenureMonths: dto.tenureMonths,
           monthlyPayment: quote.monthlyPayment,
           purpose: dto.purpose,
+          nextOfKinNameEnc: this.encryptContact(dto.nextOfKinName, encryptionKey),
+          nextOfKinPhoneEnc: this.encryptContact(dto.nextOfKinPhone, encryptionKey),
+          witness1NameEnc: this.encryptContact(dto.witness1Name, encryptionKey),
+          witness1PhoneEnc: this.encryptContact(dto.witness1Phone, encryptionKey),
+          witness2NameEnc: this.encryptContact(dto.witness2Name, encryptionKey),
+          witness2PhoneEnc: this.encryptContact(dto.witness2Phone, encryptionKey),
           termsAcceptedAt: new Date(),
           employer: dto.employer,
           payrollNumber: dto.payrollNumber,
@@ -58,7 +68,7 @@ export class LoansService {
         },
       });
       await tx.auditLog.create({
-        data: { actorId: userId, action: "LOAN_APPLIED", entityType: "Loan", entityId: loan.id, ipAddress, metadata: { status: LoanStatus.PENDING, creditAssessment: "NOT_PERFORMED" } },
+        data: { actorId: userId, action: "LOAN_APPLIED", entityType: "Loan", entityId: loan.id, ipAddress, metadata: { status: LoanStatus.PENDING, creditAssessment: "NOT_PERFORMED", thirdPartyContactConsent: true } },
       });
       return loan;
     });
@@ -122,6 +132,13 @@ export class LoansService {
     void dto;
     void ipAddress;
     throw new ServiceUnavailableException("Real repayment processing is NOT READY. No payment will be accepted.");
+  }
+
+  private encryptContact(value: string, keyHex: string): string {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", Buffer.from(keyHex, "hex"), iv);
+    const encrypted = Buffer.concat([cipher.update(value.trim(), "utf8"), cipher.final()]);
+    return `v1:${iv.toString("hex")}:${cipher.getAuthTag().toString("hex")}:${encrypted.toString("hex")}`;
   }
 
   private async createSchedule(tx: Prisma.TransactionClient, loanId: string, principal: number, rate: number, months: number) {
