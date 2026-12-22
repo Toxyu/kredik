@@ -26,3 +26,7 @@ This repository is a software demonstration, not a licensed Kenyan financial ins
 - Replace mock credit scoring and CRB checks with lawful, consent-based integrations and documented affordability/fair-lending decisions.
 
 Demo data includes predictable credentials and must never be used outside an isolated local environment.
+
+## Loan contact details
+
+Next-of-kin and witness names and phones are stored AES-256-GCM encrypted. No API endpoint returns them, encrypted or decrypted; officer retrieval is unavailable until it has its own role check and per-access audit. Consent time is stored in `Loan.contactsConsentAt`.

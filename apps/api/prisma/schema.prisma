@@ -103,6 +103,7 @@ model Loan {
   witness2NameEnc   String?
   witness2PhoneEnc  String?
   termsAcceptedAt   DateTime?
+  contactsConsentAt DateTime?
   employer          String?
   payrollNumber     String?
   netSalary         Decimal?      @db.Decimal(14, 2)

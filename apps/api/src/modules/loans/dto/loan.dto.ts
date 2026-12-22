@@ -1,4 +1,19 @@
-import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, Min, MinLength } from "class-validator";
+import { applyDecorators } from "@nestjs/common";
+import { Transform } from "class-transformer";
+import { Equals, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Matches, Max, Min, MinLength } from "class-validator";
+import { normalizeKenyanPhone } from "../../auth/auth.dto";
+
+const ContactName = () => applyDecorators(
+  Transform(({ value }) => typeof value === "string" ? value.normalize("NFC").trim().replace(/ {2,}/g, " ") : value),
+  IsString(),
+  Length(2, 100),
+  Matches(/^\p{L}[\p{L}\p{M} .'’-]*$/u, { message: "$property may contain only letters, spaces, apostrophes, periods and hyphens." }),
+);
+
+const ContactPhone = () => applyDecorators(
+  Transform(({ value }) => normalizeKenyanPhone(value)),
+  Matches(/^\+254[17]\d{8}$/, { message: "$property must be a valid Kenyan mobile number." }),
+);
 
 export class ApplyLoanDto {
   @IsString()
@@ -20,13 +35,16 @@ export class ApplyLoanDto {
   @IsBoolean()
   termsAccepted!: boolean;
 
-  @IsString() @MinLength(2) nextOfKinName!: string;
-  @Matches(/^\+254[17]\d{8}$/) nextOfKinPhone!: string;
-  @IsString() @MinLength(2) witness1Name!: string;
-  @Matches(/^\+254[17]\d{8}$/) witness1Phone!: string;
-  @IsString() @MinLength(2) witness2Name!: string;
-  @Matches(/^\+254[17]\d{8}$/) witness2Phone!: string;
-  @IsBoolean() contactsConsent!: boolean;
+  @ContactName() nextOfKinName!: string;
+  @ContactPhone() nextOfKinPhone!: string;
+  @ContactName() witness1Name!: string;
+  @ContactPhone() witness1Phone!: string;
+  @ContactName() witness2Name!: string;
+  @ContactPhone() witness2Phone!: string;
+
+  @IsBoolean()
+  @Equals(true, { message: "Confirm permission to provide next-of-kin and witness contact details." })
+  contactsConsent!: boolean;
 
   @IsOptional()
   @IsString()
