@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, CircleDollarSign, RefreshCw, X } from "lucide-react";\nimport { calculateReducingBalanceLoan } from "@kredik/shared";
+import { Check, CircleDollarSign, RefreshCw, X } from "lucide-react";
+import { calculateReducingBalanceLoan } from "@kredik/shared";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { api } from "@/lib/api";
 import { kes } from "@/lib/format";
