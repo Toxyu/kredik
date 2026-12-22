@@ -17,7 +17,7 @@ describe("reducing-balance loan calculator", () => {
     expect(quote.exciseDuty).toBe(60);
     expect(quote.totalFees).toBe(460);
     expect(quote.netDisbursement).toBe(9_540);
-    expect(quote.totalPayable).toBeCloseTo(10_812.9, 1);
+    expect(quote.totalPayable).toBeCloseTo(10_812.91, 2);
   });
 
   it("supports the KES 1000 product floor and rejects invalid amounts and tenures", () => {
