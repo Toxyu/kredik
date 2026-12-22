@@ -83,6 +83,15 @@ export default function ApplyPage() {
   }
 
   return <DashboardShell>
+    <style jsx global>{`
+      @media print {
+        @page { size: A4; margin: 14mm; }
+        body * { visibility: hidden !important; }
+        #loan-quote-print, #loan-quote-print * { visibility: visible !important; }
+        #loan-quote-print { position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; max-width: none !important; border: 0 !important; box-shadow: none !important; }
+        #loan-quote-print .quote-print-hide { display: none !important; }
+      }
+    `}</style>
     <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-forest"><ArrowLeft size={16} /> Back to overview</Link>
     <div className="mt-5"><p className="text-xs font-bold uppercase tracking-[.16em] text-gold">Account services</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight text-forest">Apply for a loan</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Available products and terms are retrieved from KREDIK’s configured product records.</p></div>
     {productsLoading ? <div role="status" className="mt-7 space-y-3 rounded-2xl bg-white p-6"><div className="h-5 w-48 animate-pulse rounded bg-slate-100" /><div className="h-16 animate-pulse rounded bg-slate-100" /><div className="h-16 animate-pulse rounded bg-slate-100" /></div>
