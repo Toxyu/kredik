@@ -10,7 +10,18 @@ describe("reducing-balance loan calculator", () => {
     expect(quote.totalPayable).toBeCloseTo(134_419.19, 1);
   });
 
-  it("rejects amounts and tenures that cannot produce a schedule", () => {
+  it("includes configured insurance and excise duty on processing fees", () => {
+    const quote = calculateReducingBalanceLoan(10_000, 0.12, 6, 0.03, 0.01, 0.20);
+    expect(quote.processingFee).toBe(300);
+    expect(quote.insuranceFee).toBe(100);
+    expect(quote.exciseDuty).toBe(60);
+    expect(quote.totalFees).toBe(460);
+    expect(quote.netDisbursement).toBe(9_540);
+    expect(quote.totalPayable).toBeCloseTo(10_811.4, 0);
+  });
+
+  it("supports the KES 1000 product floor and rejects invalid amounts and tenures", () => {
+    expect(calculateReducingBalanceLoan(1_000, 0, 1).monthlyPayment).toBe(1_000);
     expect(() => calculateReducingBalanceLoan(0, 0.18, 12)).toThrow("greater than zero");
     expect(() => calculateReducingBalanceLoan(1000, 0.18, 1.5)).toThrow("whole number");
   });
