@@ -44,7 +44,7 @@ const tx = {
 };
 const prisma = {
   user: { findUnique: async () => ({ id: "user-1", email: "a@example.test", role, accountStatus: "ACTIVE", kycStatus: "VERIFIED" }) },
-  loanProduct: { findUnique: async () => ({ id: "p", active: true, minAmount: 100, maxAmount: 5000, minMonths: 1, maxMonths: 12, annualRate: 0.1, processingFeeRate: 0 }) },
+  loanProduct: { findUnique: async () => ({ id: "p", active: true, minAmount: 1000, maxAmount: 5000, minMonths: 1, maxMonths: 12, annualRate: 0.1, processingFeeRate: 0, insuranceFeeRate: 0, exciseDutyRate: 0 }) },
   loan: { findMany: async (args: Args) => [project(args)] },
   $transaction: async (fn: (client: typeof tx) => unknown) => fn(tx),
   $queryRaw: jest.fn(async () => [1]),
