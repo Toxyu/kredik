@@ -36,11 +36,11 @@ export class LoansService {
       if (!dto.employer || !dto.payrollNumber || dto.netSalary === undefined || dto.basicSalary === undefined) {
         throw new BadRequestException("Employer, payroll number, net salary and basic salary are required for checkoff.");
       }
-      if (dto.netSalary - calculateReducingBalanceLoan(dto.amount, Number(product.annualRate), dto.tenureMonths).monthlyPayment < dto.basicSalary / 3) {
+      if (dto.netSalary - calculateReducingBalanceLoan(dto.amount, Number(product.annualRate), dto.tenureMonths, Number(product.processingFeeRate), Number(product.insuranceFeeRate), Number(product.exciseDutyRate)).monthlyPayment < dto.basicSalary / 3) {
         throw new BadRequestException("This repayment would leave less than one-third of your basic salary.");
       }
     }
-    const quote = calculateReducingBalanceLoan(dto.amount, Number(product.annualRate), dto.tenureMonths, Number(product.processingFeeRate));
+    const quote = calculateReducingBalanceLoan(dto.amount, Number(product.annualRate), dto.tenureMonths, Number(product.processingFeeRate), Number(product.insuranceFeeRate), Number(product.exciseDutyRate));
 
     const consentedAt = new Date();
 
@@ -54,6 +54,8 @@ export class LoansService {
           principal: dto.amount,
           annualRate: product.annualRate,
           processingFee: quote.processingFee,
+          insuranceFee: quote.insuranceFee,
+          exciseDuty: quote.exciseDuty,
           tenureMonths: dto.tenureMonths,
           monthlyPayment: quote.monthlyPayment,
           purpose: dto.purpose,
