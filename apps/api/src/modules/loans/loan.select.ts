@@ -12,6 +12,8 @@ export const PUBLIC_LOAN_SELECT = {
   principal: true,
   annualRate: true,
   processingFee: true,
+  insuranceFee: true,
+  exciseDuty: true,
   tenureMonths: true,
   monthlyPayment: true,
   purpose: true,
