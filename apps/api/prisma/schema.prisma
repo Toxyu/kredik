@@ -96,6 +96,12 @@ model Loan {
   tenureMonths      Int
   monthlyPayment    Decimal       @db.Decimal(14, 2)
   purpose           String
+  nextOfKinNameEnc  String?
+  nextOfKinPhoneEnc String?
+  witness1NameEnc   String?
+  witness1PhoneEnc  String?
+  witness2NameEnc   String?
+  witness2PhoneEnc  String?
   termsAcceptedAt   DateTime?
   employer          String?
   payrollNumber     String?
