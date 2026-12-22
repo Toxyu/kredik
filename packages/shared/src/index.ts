@@ -43,7 +43,16 @@ export function calculateReducingBalanceLoan(
     ? principal / months
     : (principal * monthlyRate * (1 + monthlyRate) ** months) / ((1 + monthlyRate) ** months - 1);
   const monthlyPayment = roundMoney(rawPayment);
-  const totalInterest = roundMoney(rawPayment * months - principal);
+  let amortizedBalance = roundMoney(principal);
+  let totalInterest = 0;
+  for (let installment = 0; installment < months; installment++) {
+    const interest = roundMoney(amortizedBalance * monthlyRate);
+    const principalDue = installment === months - 1
+      ? amortizedBalance
+      : Math.min(amortizedBalance, roundMoney(monthlyPayment - interest));
+    totalInterest = roundMoney(totalInterest + interest);
+    amortizedBalance = roundMoney(Math.max(0, amortizedBalance - principalDue));
+  }
   const processingFee = roundMoney(principal * processingFeeRate);
   const insuranceFee = roundMoney(principal * insuranceFeeRate);
   // Excise duty is applied to the lender's processing fee, not the insurance premium.
@@ -62,7 +71,9 @@ export function buildRepaymentSchedule(principal: number, annualRate: number, mo
   let balance = principal;
   return Array.from({ length: months }, (_, index) => {
     const interest = Math.round(balance * monthlyRate * 100) / 100;
-    const installmentPrincipal = Math.min(balance, Math.round((quote.monthlyPayment - interest) * 100) / 100);
+    const installmentPrincipal = index === months - 1
+      ? balance
+      : Math.min(balance, Math.round((quote.monthlyPayment - interest) * 100) / 100);
     balance = Math.max(0, Math.round((balance - installmentPrincipal) * 100) / 100);
     const dueDate = new Date(firstDueDate);
     dueDate.setMonth(dueDate.getMonth() + index + 1);
