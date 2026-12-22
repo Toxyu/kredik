@@ -131,6 +131,7 @@ describe("loan contacts over HTTP", () => {
   });
 
   it.each([
+    ["below the KES 1,000 product floor", { amount: 999 }],
     ["consent refused", { contactsConsent: false }],
     ["consent missing", { contactsConsent: undefined }],
     ["blank name", { witness1Name: "   " }],
