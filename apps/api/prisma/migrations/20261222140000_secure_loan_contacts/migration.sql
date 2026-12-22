@@ -4,8 +4,7 @@ ALTER TABLE "Loan"
   ADD COLUMN "witness1NameEnc" TEXT,
   ADD COLUMN "witness1PhoneEnc" TEXT,
   ADD COLUMN "witness2NameEnc" TEXT,
-  ADD COLUMN "witness2PhoneEnc" TEXT,
-  ADD COLUMN "contactsConsentAt" TIMESTAMP(3);
+  ADD COLUMN "witness2PhoneEnc" TEXT;
 
 -- The API runtime role may write encrypted contacts but cannot read them.
 GRANT INSERT (
@@ -16,7 +15,3 @@ GRANT INSERT (
   "witness2NameEnc",
   "witness2PhoneEnc"
 ) ON TABLE "Loan" TO kredik_api_runtime;
-
--- Consent time is returned in the API's public loan projection.
-GRANT INSERT ("contactsConsentAt"), SELECT ("contactsConsentAt")
-  ON TABLE "Loan" TO kredik_api_runtime;
