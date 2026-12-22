@@ -44,7 +44,7 @@ const tx = {
 };
 const prisma = {
   user: { findUnique: async () => ({ id: "user-1", email: "a@example.test", role, accountStatus: "ACTIVE", kycStatus: "VERIFIED" }) },
-  loanProduct: { findUnique: async () => ({ id: "p", active: true, minAmount: 100, maxAmount: 5000, minMonths: 1, maxMonths: 12, annualRate: 0.1, processingFeeRate: 0 }) },
+  loanProduct: { findUnique: async () => ({ id: "p", active: true, minAmount: 1000, maxAmount: 5000, minMonths: 1, maxMonths: 12, annualRate: 0.1, processingFeeRate: 0.03, insuranceFeeRate: 0.01, exciseDutyRate: 0.20 }) },
   loan: { findMany: async (args: Args) => [project(args)] },
   $transaction: async (fn: (client: typeof tx) => unknown) => fn(tx),
   $queryRaw: jest.fn(async () => [1]),
@@ -105,6 +105,9 @@ describe("loan contacts over HTTP", () => {
     expect(decryptPii(data.nextOfKinNameEnc as string, parsePiiKey(KEY)!)).toBe("Test Kin");
     expect(decryptPii(data.nextOfKinPhoneEnc as string, parsePiiKey(KEY)!)).toBe("+254712345678");
     expect(data.contactsConsentAt).toBeInstanceOf(Date);
+    expect(data.processingFee).toBe(30);
+    expect(data.insuranceFee).toBe(10);
+    expect(data.exciseDuty).toBe(6);
     const logged = JSON.stringify(audit.mock.calls);
     expect(logged).toContain("contactsConsentAt");
     for (const secret of ["Enc", ...PII]) { expect(res.text).not.toContain(secret); expect(logged).not.toContain(secret); }
@@ -128,6 +131,7 @@ describe("loan contacts over HTTP", () => {
   });
 
   it.each([
+    ["below the KES 1,000 product floor", { amount: 999 }],
     ["consent refused", { contactsConsent: false }],
     ["consent missing", { contactsConsent: undefined }],
     ["blank name", { witness1Name: "   " }],

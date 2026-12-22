@@ -20,7 +20,7 @@ export class ApplyLoanDto {
   productCode!: string;
 
   @IsNumber()
-  @Min(100)
+  @Min(1000)
   amount!: number;
 
   @IsInt()

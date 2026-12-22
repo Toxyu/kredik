@@ -77,6 +77,8 @@ model LoanProduct {
   maxAmount         Decimal  @db.Decimal(14, 2)
   annualRate        Decimal  @db.Decimal(6, 5)
   processingFeeRate Decimal  @db.Decimal(6, 5)
+  insuranceFeeRate   Decimal  @default(0.01) @db.Decimal(6, 5)
+  exciseDutyRate     Decimal  @default(0.20) @db.Decimal(6, 5)
   minMonths         Int
   maxMonths         Int
   active            Boolean  @default(true)
@@ -93,6 +95,8 @@ model Loan {
   principal         Decimal       @db.Decimal(14, 2)
   annualRate        Decimal       @db.Decimal(6, 5)
   processingFee    Decimal       @db.Decimal(14, 2)
+  insuranceFee     Decimal       @default(0) @db.Decimal(14, 2)
+  exciseDuty       Decimal       @default(0) @db.Decimal(14, 2)
   tenureMonths      Int
   monthlyPayment    Decimal       @db.Decimal(14, 2)
   purpose           String
