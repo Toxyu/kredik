@@ -27,7 +27,7 @@ Web: http://localhost:3000 · API: http://localhost:4000/api
 - Marketing home with Kenyan KES loan calculator, checkoff, salary advance and SME products.
 - Account registration/login, HttpOnly cookie JWT sessions, profile and encrypted KYC submission.
 - Loan application, product bounds, reducing-balance installment, civil-servant one-third affordability check and mock credit score.
-- Staff KYC and loan decisions, idempotent simulated disbursement, repayment schedule and demo repayment entry.
+- Staff KYC and loan decisions, repayment schedule generation, and transaction-history views. Disbursement and repayment execution are deliberately disabled until a verified payment provider, callbacks and reconciliation controls are implemented.
 - Borrower dashboard, loan history, statements CSV export, support and explicit savings/demo placeholders.
 - Admin review screens and API-level role authorization.
 
@@ -51,6 +51,6 @@ npm test
 
 **Done:** demo borrower/admin experience, seed data, KYC encryption path, loan calculator, loan application, staff approval, mock disbursement, repayment, API role guards and basic audits.
 
-**Mocked or not enabled:** Daraja STK/C2B/B2C and verified callbacks, OTP, real document uploads/scanning, credit bureau, savings wallet, Redis-backed jobs/rate limits, notifications and portfolio reports.
+**Mocked or not enabled:** Daraja STK/C2B/B2C and verified callbacks, disbursement and repayment execution, OTP, real document uploads/scanning, credit bureau, savings wallet, Redis-backed jobs/rate limits, notifications and portfolio reports.
 
 **Needed to go live:** legal/CBK and Data Protection Act readiness, security and lending-policy reviews, production secrets and infrastructure, Safaricom Daraja approval/credentials, messaging and document-storage providers, and ledger/reconciliation, monitoring and operational controls. Credentials alone are not sufficient for production.
