@@ -55,7 +55,12 @@ export default function ApplyPage() {
     setProductCode(next.code); setAmount(Number(next.minAmount)); setMonths(next.minMonths);
   }
 
-  function downloadQuotePdf() {\n    if (!product || !quote) return;\n    window.print();\n  }\n\n  async function submit(event: FormEvent<HTMLFormElement>) {
+  function downloadQuotePdf() {
+    if (!product || !quote) return;
+    window.print();
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!product || busy) return;
     setBusy(true); setError(""); setSuccess("");
