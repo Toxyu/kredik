@@ -2,7 +2,9 @@ import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableE
 import { LoanStatus, Prisma } from "@prisma/client";
 import { buildRepaymentSchedule, calculateReducingBalanceLoan } from "@kredik/shared";
 import { PrismaService } from "../../prisma.service";
+import { encryptPii, parsePiiKey } from "../../common/utils/pii-crypto";
 import { ApplyLoanDto, PaymentDto } from "./dto/loan.dto";
+import { PUBLIC_LOAN_SELECT } from "./loan.select";
 
 @Injectable()
 export class LoansService {
@@ -14,6 +16,9 @@ export class LoansService {
 
   async apply(userId: string, dto: ApplyLoanDto, ipAddress?: string) {
     if (!dto.termsAccepted) throw new BadRequestException("Accept the loan terms before submitting.");
+    if (!dto.contactsConsent) throw new BadRequestException("Confirm permission to provide next-of-kin and witness contact details.");
+    const key = parsePiiKey(process.env.PII_ENCRYPTION_KEY);
+    if (!key) throw new ServiceUnavailableException("Secure contact-data storage is not configured.");
     const [user, product] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: userId } }),
       this.prisma.loanProduct.findUnique({ where: { code: dto.productCode } }),
@@ -27,7 +32,7 @@ export class LoansService {
     if (dto.tenureMonths < product.minMonths || dto.tenureMonths > product.maxMonths) {
       throw new BadRequestException(`Tenure must be between ${product.minMonths} and ${product.maxMonths} months.`);
     }
-    if (dto.productCode === "CIVIL_SERVANT") {
+    if (["CIVIL_SERVANT", "CHECKOFF"].includes(dto.productCode)) {
       if (!dto.employer || !dto.payrollNumber || dto.netSalary === undefined || dto.basicSalary === undefined) {
         throw new BadRequestException("Employer, payroll number, net salary and basic salary are required for checkoff.");
       }
@@ -37,8 +42,11 @@ export class LoansService {
     }
     const quote = calculateReducingBalanceLoan(dto.amount, Number(product.annualRate), dto.tenureMonths, Number(product.processingFeeRate));
 
+    const consentedAt = new Date();
+
     return this.prisma.$transaction(async (tx) => {
       const loan = await tx.loan.create({
+        select: PUBLIC_LOAN_SELECT,
         data: {
           userId,
           productId: product.id,
@@ -49,7 +57,14 @@ export class LoansService {
           tenureMonths: dto.tenureMonths,
           monthlyPayment: quote.monthlyPayment,
           purpose: dto.purpose,
-          termsAcceptedAt: new Date(),
+          nextOfKinNameEnc: encryptPii(dto.nextOfKinName, key),
+          nextOfKinPhoneEnc: encryptPii(dto.nextOfKinPhone, key),
+          witness1NameEnc: encryptPii(dto.witness1Name, key),
+          witness1PhoneEnc: encryptPii(dto.witness1Phone, key),
+          witness2NameEnc: encryptPii(dto.witness2Name, key),
+          witness2PhoneEnc: encryptPii(dto.witness2Phone, key),
+          termsAcceptedAt: consentedAt,
+          contactsConsentAt: consentedAt,
           employer: dto.employer,
           payrollNumber: dto.payrollNumber,
           netSalary: dto.netSalary,
@@ -58,7 +73,7 @@ export class LoansService {
         },
       });
       await tx.auditLog.create({
-        data: { actorId: userId, action: "LOAN_APPLIED", entityType: "Loan", entityId: loan.id, ipAddress, metadata: { status: LoanStatus.PENDING, creditAssessment: "NOT_PERFORMED" } },
+        data: { actorId: userId, action: "LOAN_APPLIED", entityType: "Loan", entityId: loan.id, ipAddress, metadata: { status: LoanStatus.PENDING, creditAssessment: "NOT_PERFORMED", thirdPartyContactConsent: true, contactsConsentAt: consentedAt.toISOString() } },
       });
       return loan;
     });
@@ -67,7 +82,7 @@ export class LoansService {
   async myLoans(userId: string) {
     return this.prisma.loan.findMany({
       where: { userId },
-      include: { product: true, schedule: { orderBy: { installment: "asc" } } },
+      select: { ...PUBLIC_LOAN_SELECT, product: true, schedule: { orderBy: { installment: "asc" } } },
       orderBy: { createdAt: "desc" },
     });
   }
@@ -75,14 +90,14 @@ export class LoansService {
   async adminLoans() {
     return this.prisma.loan.findMany({
       where: { status: { in: [LoanStatus.PENDING, LoanStatus.UNDER_REVIEW, LoanStatus.APPROVED] } },
-      include: { product: true, user: { select: { firstName: true, lastName: true, email: true, phone: true, creditScore: true, kycStatus: true } } },
+      select: { ...PUBLIC_LOAN_SELECT, product: true, user: { select: { firstName: true, lastName: true, email: true, phone: true, creditScore: true, kycStatus: true } } },
       orderBy: { createdAt: "asc" },
     });
   }
 
   async review(loanId: string, reviewerId: string, status: "APPROVED" | "REJECTED", officerNote?: string, ipAddress?: string) {
     return this.prisma.$transaction(async (tx) => {
-      const loan = await tx.loan.findUnique({ where: { id: loanId }, include: { product: true } });
+      const loan = await tx.loan.findUnique({ where: { id: loanId }, select: PUBLIC_LOAN_SELECT });
       if (!loan) throw new NotFoundException("Loan application not found.");
       if (loan.status !== LoanStatus.PENDING && loan.status !== LoanStatus.UNDER_REVIEW) {
         throw new BadRequestException("Only pending applications can be reviewed.");
@@ -97,7 +112,7 @@ export class LoansService {
         },
       });
       if (transition.count !== 1) throw new BadRequestException("This application was already reviewed.");
-      const updated = await tx.loan.findUniqueOrThrow({ where: { id: loanId } });
+      const updated = await tx.loan.findUniqueOrThrow({ where: { id: loanId }, select: PUBLIC_LOAN_SELECT });
       if (status === "APPROVED") {
         await this.createSchedule(tx, loan.id, Number(loan.principal), Number(loan.annualRate), loan.tenureMonths);
       }
