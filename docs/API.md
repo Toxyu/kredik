@@ -17,8 +17,6 @@ All endpoints are under `/api`. The NestJS application validates DTOs globally, 
 | POST | `/kyc/:id/review` | Staff | Verify or reject pending KYC |
 | GET | `/loans/admin/queue` | Staff | List pending and approved applications |
 | POST | `/loans/:id/review` | Staff | Approve or reject a pending loan |
-| POST | `/loans/:id/disburse` | Admin | Record an idempotent simulated disbursement |
-| POST | `/loans/:id/repay` | Signed in, rate-limited | Record a simulated repayment |
 | GET | `/payments/mine` | Signed in | List caller's payment records |
 
 Cookie-authenticated state-changing requests must include `X-Requested-With: KREDIK`; cookies use `SameSite=Strict`. Set HTTPS in production; the API rejects insecure requests when `NODE_ENV=production`.
