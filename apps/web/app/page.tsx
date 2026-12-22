@@ -7,6 +7,7 @@ interface Product {
   id: string; code: string; name: string; description: string;
   minAmount: string | number; maxAmount: string | number;
   annualRate: string | number; processingFeeRate: string | number;
+  insuranceFeeRate: string | number; exciseDutyRate: string | number;
   minMonths: number; maxMonths: number;
 }
 const icons = [HandCoins, TrendingUp, Clock3, BriefcaseBusiness, Tractor, CircleAlert];
