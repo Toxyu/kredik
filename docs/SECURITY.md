@@ -8,7 +8,7 @@
 - Role checks run in the API, not only in the UI.
 - National ID and KRA PIN values are AES-256-GCM encrypted before database persistence. Configure a 32-byte hexadecimal `PII_ENCRYPTION_KEY`.
 - Login, KYC submission, repayment, loan application and disbursement have endpoint-level throttles; the current throttler store is process-local.
-- Money-state changes for approval, disbursement and repayment use Prisma transactions. Disbursement and repayment use unique idempotency keys.
+- Loan application review transitions use Prisma transactions and audit records. Disbursement and repayment execution are explicitly disabled; their service methods return `503 Service Unavailable` and do not create payment records or move funds.
 - Helmet, a credentialed CORS origin allowlist, HTTPS enforcement in production, cookie same-site restrictions and a custom request header are enabled.
 - Login, KYC, application, review, disbursement and payment actions write audit records.
 
